@@ -1,4 +1,20 @@
 /* Utilidades compartidas. Solo ES5: corre en el Safari de iOS 9. */
+
+/* Actualización automática: el iPad guarda los juegos para usarlos sin internet
+   (AppCache). Cuando hay una versión nueva la descarga en segundo plano; en cuanto
+   termina, la activa y recarga la página para que no se quede con la vieja. */
+(function () {
+  var ac = window.applicationCache;
+  if (!ac) return;
+  function listo() { try { ac.swapCache(); } catch (e) {} window.location.reload(); }
+  ac.addEventListener('updateready', listo, false);
+  if (ac.status === ac.UPDATEREADY) listo();
+  // al volver a la app (estaba en segundo plano) revisa si hay cambios
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden) { try { ac.update(); } catch (e) {} }
+  }, false);
+})();
+
 var J = (function () {
   'use strict';
   var Ctx = window.AudioContext || window.webkitAudioContext;

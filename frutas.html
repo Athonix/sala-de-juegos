@@ -94,7 +94,7 @@
 <div id="aviso"></div>
 <div id="movs">Te quedan <b id="nmovs">25</b> movimientos</div>
 <div id="capa"><div id="caja"><h2 id="ctitulo"></h2><p id="ctexto"></p><button id="cboton" class="btn"></button></div></div>
-
+<script src="comun.js"></script>
 <script>
 (function () {
   'use strict';
@@ -111,7 +111,7 @@
   var grid = [];         // grid[f][c] = { t: tipo, el: elemento }
   var ocupado = false;
   var elegido = null;    // {f, c}
-  var nivel = 1, puntos = 0, movs = 25;
+  var nivel = 1, puntos = 0, movs = 25, puntosMov = 0;
   var sonidoOn = true;
   var timerPista = null;
   var pistaEls = [];
@@ -190,7 +190,7 @@
     var h = window.innerHeight || document.documentElement.clientHeight || 768;
     var libreAlto = h - 92 - 52;
     var lado = Math.min(w - 24, libreAlto - 4);
-    tam = Math.floor((lado - 16) / N);
+    tam = Math.max(40, Math.floor((lado - 16) / N));
     var total = tam * N + 16;
     tablero.style.width = total + 'px';
     tablero.style.height = total + 'px';
@@ -300,23 +300,30 @@
       grid.push([]);
       for (var c = 0; c < N; c++) {
         var el = crearFicha(t[f][c]);
+        el.style.webkitTransition = 'none'; el.style.transition = 'none';
         el.style.marginLeft = '8px';
         el.style.marginTop = '8px';
         posicion(el, f, c);
         grid[f].push({ t: t[f][c], el: el });
       }
     }
+    tablero.offsetWidth;   // aplica las posiciones y luego vuelve a activar la animación
+    for (f = 0; f < N; f++) for (c = 0; c < N; c++) { grid[f][c].el.style.webkitTransition = ''; grid[f][c].el.style.transition = ''; }
   }
+  function tipoValido(v) { return typeof v === 'number' && v >= 0 && v < FRUTAS.length && Math.floor(v) === v; }
 
   function buscarLineas() {
-    var marca = tiposVacios();
+    // marca empieza en 0 (no quitar). Antes usaba tiposVacios(), que llena con -1,
+    // y como -1 cuenta como «sí», se borraba el tablero entero en cada jugada.
+    var marca = [];
+    for (var k = 0; k < N; k++) marca.push([0, 0, 0, 0, 0, 0, 0, 0]);
     var hay = false, f, c, i, n, v;
     for (f = 0; f < N; f++) {
       c = 0;
       while (c < N) {
         v = grid[f][c].t; n = 1;
         while (c + n < N && grid[f][c + n].t === v) n++;
-        if (n >= 3) { for (i = 0; i < n; i++) marca[f][c + i] = 1; hay = true; }
+        if (n >= 3 && tipoValido(v)) { for (i = 0; i < n; i++) marca[f][c + i] = 1; hay = true; }
         c += n;
       }
     }
@@ -325,7 +332,7 @@
       while (f < N) {
         v = grid[f][c].t; n = 1;
         while (f + n < N && grid[f + n][c].t === v) n++;
-        if (n >= 3) { for (i = 0; i < n; i++) marca[f + i][c] = 1; hay = true; }
+        if (n >= 3 && tipoValido(v)) { for (i = 0; i < n; i++) marca[f + i][c] = 1; hay = true; }
         f += n;
       }
     }
@@ -340,7 +347,7 @@
   }
 
   function resolver(cadena) {
-    var marca = buscarLineas();
+    var marca = cadena > 12 ? null : buscarLineas();
     if (!marca) {
       ocupado = false;
       guardar();
@@ -365,7 +372,11 @@
       }
     }
     pop(cadena);
-    puntos += cuenta * (10 + (cadena - 1) * 5);
+    var gana = cuenta * (10 + (Math.min(cadena, 5) - 1) * 5);
+    puntosMov += gana;
+    var tope = Math.floor(metaDe(nivel) / 2);
+    if (puntosMov > tope) { gana = Math.max(0, gana - (puntosMov - tope)); puntosMov = tope; }
+    puntos += gana;
     if (cuenta >= 5 || cadena >= 2) mostrarAviso(FRASES[Math.min(cadena + (cuenta >= 5 ? 2 : 1), 5)]);
     pintarDatos();
 
@@ -417,6 +428,7 @@
     setTimeout(function () {
       if (buscarLineas()) {
         movs--;
+        puntosMov = 0;
         pintarDatos();
         resolver(1);
       } else {
@@ -575,13 +587,24 @@
   // ---------- arranque ----------
   maquetar();
   var g = cargar();
-  if (g && g.tipos && g.tipos.length === N) {
+  function guardadoValido(g) {
+    if (!g || !g.tipos || g.tipos.length !== N) return false;
+    for (var f = 0; f < N; f++) {
+      if (!g.tipos[f] || g.tipos[f].length !== N) return false;
+      for (var c = 0; c < N; c++) if (!tipoValido(g.tipos[f][c])) return false;
+    }
+    return typeof g.puntos === 'number' && g.puntos < metaDe(g.nivel || 1) && typeof g.movs === 'number' && g.movs > 0;
+  }
+  if (guardadoValido(g)) {
     nivel = g.nivel || 1; puntos = g.puntos || 0; movs = typeof g.movs === 'number' ? g.movs : movsDe(nivel);
     sonidoOn = g.sonido !== false;
     ponerTablero(g.tipos);
     pintarDatos();
     if (!revisarFin()) programarPista();
   } else {
+    // si ya había ganado el nivel y se cerró antes de tocar «Siguiente», pasa al siguiente
+    if (g && typeof g.nivel === 'number' && g.nivel >= 1) nivel = typeof g.puntos === 'number' && g.puntos >= metaDe(g.nivel) ? g.nivel + 1 : g.nivel;
+    if (g) sonidoOn = g.sonido !== false;
     empezarNivel();
   }
   pintarSonido();

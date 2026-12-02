@@ -35,11 +35,14 @@
     background: #fff3c4; border: 2px solid #e6c65c; border-radius: 18px; font-size: 21px; line-height: 1.4; text-align: center;
   }
   @media (max-width: 800px) { .juego { width: 220px; } }
+  #bajando { display: none; max-width: 700px; margin: 0 auto 20px auto; padding: 14px 20px; background: #dff0d0; border: 2px solid #8fbf6a; border-radius: 18px; font-size: 22px; text-align: center; }
+  #version { text-align: center; font-size: 16px; color: #b8a88f; margin-top: 20px; }
 </style>
 </head>
 <body>
   <h1>Sala de juegos</h1>
   <div class="sub">Toca un juego para empezar</div>
+  <div id="bajando">Descargando juegos nuevos&hellip; espera un momento.</div>
   <div id="instalar">Para tenerlo como app: toca el bot&oacute;n <b>Compartir</b> (el cuadrito con flecha &#8679;) y luego <b>Agregar a pantalla de inicio</b>.</div>
 
   <h2>Para pensar con calma</h2>
@@ -87,6 +90,8 @@
     <a class="juego" href="pintar.html"><div class="ico">&#127912;</div><div class="nom">Pintar</div><div class="des">Dibuja con el dedo y pon sellitos</div></a>
     <a class="juego" href="piano.html"><div class="ico">&#127929;</div><div class="nom">Piano</div><div class="des">Toca libre o aprende canciones</div></a>
   </div>
+  <div id="version">Versi&oacute;n 3 &middot; 2 de diciembre de 2026</div>
+<script src="comun.js"></script>
 <script>
   // En modo app (desde la pantalla de inicio) los enlaces normales abrirían Safari;
   // por eso se navega con JavaScript y así todo se queda dentro de la app.
@@ -97,6 +102,15 @@
         e.preventDefault();
         window.location.href = this.getAttribute('href');
       };
+    }
+    var ac = window.applicationCache;
+    if (ac) {
+      var b = document.getElementById('bajando');
+      ac.addEventListener('downloading', function () { b.style.display = 'block'; }, false);
+      ac.addEventListener('progress', function (e) {
+        if (e.total) b.innerHTML = 'Descargando juegos nuevos&hellip; ' + Math.round(e.loaded * 100 / e.total) + '%';
+      }, false);
+      ac.addEventListener('error', function () { b.style.display = 'none'; }, false);
     }
     if (!window.navigator.standalone && /iPad|iPhone|iPod/.test(navigator.userAgent)) {
       document.getElementById('instalar').style.display = 'block';
