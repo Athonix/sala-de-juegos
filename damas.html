@@ -21,6 +21,10 @@
   .p.j { background: #c0392b; box-shadow: inset 0 -6px 0 rgba(0,0,0,0.25), 0 0 0 3px #8e2a20 inset; }
   .p.m { background: #2b2622; box-shadow: inset 0 -6px 0 rgba(255,255,255,0.08), 0 0 0 3px #000 inset; }
   .p.sel { box-shadow: 0 0 0 6px #f2c230; }
+  .p span { display: inline-block; }
+  .comida { position: absolute; border-radius: 50%; pointer-events: none; }
+  .comida.j { background: #c0392b; }
+  .comida.m { background: #2b2622; }
   .p.debe { -webkit-animation: lat 0.9s infinite; animation: lat 0.9s infinite; }
   @-webkit-keyframes lat { 50% { opacity: 0.5; } }
   @keyframes lat { 50% { opacity: 0.5; } }
@@ -46,6 +50,13 @@
   // 0 vacío, 1 roja, 2 dama roja, 3 negra (compu), 4 dama negra
   var tab = J.$('tab'), lado = J.$('lado'), b = [], cel = 60, sel = null, cadena = null, ocupado = false, turno = 1;
   var casillas = [], fichasEl = [];
+  // azar: cuánto se distrae al escoger; castigo: cuánto evita dejar fichas para que se las coman
+  var NIV = {
+    facil: { azar: 14, castigo: 3, cuenta: false },
+    normal: { azar: 3, castigo: 8, cuenta: false },
+    dificil: { azar: 0.6, castigo: 9, cuenta: true }
+  };
+  var P = NIV.normal, CLAVE_N = CLAVE;   // Normal guarda la partida donde siempre; los otros niveles aparte
 
   function de(v) { return v === 1 || v === 2 ? 1 : v === 3 || v === 4 ? 2 : 0; }
   function reina(v) { return v === 2 || v === 4; }
@@ -125,23 +136,51 @@
       el.className = 'p ' + (de(v) === 1 ? 'j' : 'm') + (sel && sel.f === f && sel.c === c ? ' sel' : '') + (debe ? ' debe' : '');
       el.style.width = el.style.height = el.style.lineHeight = d + 'px';
       el.style.fontSize = Math.floor(d * 0.55) + 'px';
-      el.innerHTML = reina(v) ? '&#9733;' : '';
-      J.mover(el, c * cel + m, f * cel + m);
+      el.innerHTML = reina(v) ? '<span>&#9733;</span>' : '';
       el.style.pointerEvents = 'none';
       tab.appendChild(el); fichasEl.push(el);
+      if (ultimo && ultimo.m.tf === f && ultimo.m.tc === c) {
+        // la ficha que se movió se desliza desde donde estaba
+        el.style.webkitTransition = el.style.transition = 'none';
+        J.mover(el, ultimo.m.c * cel + m, ultimo.m.f * cel + m);
+        el.offsetWidth;
+        el.style.webkitTransition = el.style.transition = '';
+        if (ultimo.corona) J.animar(el.firstChild, 'gira', null, 250);
+      }
+      J.mover(el, c * cel + m, f * cel + m);
     }
+    if (ultimo && ultimo.m.cap) {
+      // la comida se queda un momento y se encoge hasta desaparecer
+      var g = document.createElement('div');
+      g.className = 'comida ' + (de(ultimo.comida) === 1 ? 'j' : 'm');
+      g.style.width = g.style.height = d + 'px';
+      g.style.left = (ultimo.m.cap[1] * cel + m) + 'px'; g.style.top = (ultimo.m.cap[0] * cel + m) + 'px';
+      tab.appendChild(g);
+      J.animar(g, 'encoge', function () { if (g.parentNode) g.parentNode.removeChild(g); }, 150);
+      if (de(ultimo.comida) === 2) { var pc = J.centro(g); J.chispas(pc.x, pc.y, 8); }
+    }
+    ultimo = null;
     var r = 0, n = 0;
     for (f = 0; f < N; f++) for (c = 0; c < N; c++) { if (de(b[f][c]) === 1) r++; else if (de(b[f][c]) === 2) n++; }
     lado.innerHTML = 'Tus fichas: <b>' + r + '</b><br>Las de la compu: <b>' + n + '</b>' + (hayCaptura && turno === 1 ? '<br><span style="color:#c0392b">¡Puedes comer! Es obligatorio.</span>' : '');
   }
 
+  // mueve en el tablero de verdad y recuerda la jugada para animarla en pintar()
+  var ultimo = null;
+  function jugar(m) {
+    var comida = m.cap ? b[m.cap[0]][m.cap[1]] : 0;
+    var corona = aplicar(b, m);
+    ultimo = { m: m, comida: comida, corona: corona };
+    return corona;
+  }
   function fin(gana) {
-    ocupado = true; J.borrar(CLAVE);
+    ocupado = true; J.borrar(CLAVE_N);
     if (gana === 1) { J.fanfarria(); J.dialogo('¡Ganaste! 🎉', 'Le ganaste a la compu.', [{ texto: 'Otra vez', accion: nueva }]); }
     else { J.triste(); J.dialogo('Ganó la compu', 'La próxima será.', [{ texto: 'Otra vez', accion: nueva }]); }
   }
 
   function compu() {
+    if (turno !== 2) return;   // cambiaron de nivel mientras pensaba
     var opciones = cadena ? movimientos(b, cadena.f, cadena.c, true) : todas(b, 2);
     if (!opciones.length) { if (cadena) { cadena = null; turnoAbuela(); } else fin(1); return; }
     var mejor = -1e9, el = null;
@@ -150,11 +189,18 @@
       if (aplicar(b2, m)) puntos += 6;
       if (m.cap) puntos += 10;
       var resp = todas(b2, 1);
-      for (var k = 0; k < resp.length; k++) if (resp[k].cap) { puntos -= 8; break; }
-      puntos += Math.random() * 3;
+      var comidas = 0;
+      for (var k = 0; k < resp.length; k++) if (resp[k].cap) comidas++;
+      if (comidas) puntos -= P.castigo * (P.cuenta ? Math.min(comidas, 3) : 1);
+      if (P.cuenta) {   // Difícil: prefiere avanzar y quedar lista para comer en la siguiente
+        if (!reina(b[m.f][m.c])) puntos += m.tf * 0.4;
+        var mias = todas(b2, 2);
+        for (k = 0; k < mias.length; k++) if (mias[k].cap) { puntos += 2; break; }
+      }
+      puntos += Math.random() * P.azar;
       if (puntos > mejor) { mejor = puntos; el = m; }
     }
-    var corona = aplicar(b, el);
+    var corona = jugar(el);
     J.tono(el.cap ? 260 : 330, 0.1, 'triangle');
     if (el.cap && !corona && movimientos(b, el.tf, el.tc, true).length) { cadena = { f: el.tf, c: el.tc }; pintar(); setTimeout(compu, 600); return; }
     cadena = null;
@@ -165,7 +211,7 @@
     if (!todas(b, 1).length) { pintar(); fin(2); return; }
     J.$('info').innerHTML = 'Te toca';
     pintar();
-    J.guardar(CLAVE, b);
+    J.guardar(CLAVE_N, b);
   }
 
   J.toque(tab, function (x, y, obj) {
@@ -184,7 +230,7 @@
     for (i = 0; i < legales.length; i++) {
       var m = legales[i];
       if (m.f === sel.f && m.c === sel.c && m.tf === f && m.tc === c) {
-        var corona = aplicar(b, m);
+        var corona = jugar(m);
         J.tono(m.cap ? 700 : 520, 0.1, 'triangle');
         if (corona) J.aviso('¡Dama! ★');
         if (m.cap && !corona && movimientos(b, f, c, true).length) {
@@ -198,20 +244,32 @@
     }
   });
 
-  function nueva() {
-    b = [];
+  function nueva() { armar(); turnoAbuela(); entrada(); }
+  // el tablero entra (las fichas se acomodan con transform, por eso no se animan aparte)
+  function entrada() { J.animar(tab, 'entra'); }
+  function armar() {
+    b = []; cadena = null; sel = null;
     for (var f = 0; f < N; f++) {
       b.push([]);
       for (var c = 0; c < N; c++) b[f].push((f + c) % 2 ? (f < 3 ? 3 : f > 4 ? 1 : 0) : 0);
     }
-    cadena = null; turnoAbuela();
   }
 
   J.iniciarBarra();
   J.alRedimensionar(maquetar);
-  var g = J.cargar(CLAVE);
-  if (g && g.length === N) { b = g; turnoAbuela(); } else nueva();
+  armar();
   maquetar();
+  var primera = true;
+  J.dificultad('damas', function (n) {
+    P = NIV[n]; CLAVE_N = n === 'normal' ? CLAVE : CLAVE + '-' + n;
+    var g = primera ? J.cargar(CLAVE_N) : null;   // al cambiar de nivel se empieza de nuevo
+    primera = false;
+    if (g && g.length === N) { b = g; cadena = null; turnoAbuela(); entrada(); } else nueva();
+  }, {
+    facil: 'La compu se distrae y deja fichas para comer.',
+    normal: 'La compu cuida sus fichas.',
+    dificil: 'La compu cuida sus fichas y busca comer.'
+  });
 })();
 </script>
 </body>

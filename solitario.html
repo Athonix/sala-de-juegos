@@ -22,8 +22,9 @@
   .naipe.mal { -webkit-animation: tiembla 0.3s; animation: tiembla 0.3s; }
   @-webkit-keyframes tiembla { 25% { margin-left: -6px; } 75% { margin-left: 6px; } }
   @keyframes tiembla { 25% { margin-left: -6px; } 75% { margin-left: 6px; } }
-  #deshacer { position: absolute; right: 96px; top: 14px; }
-  #nueva { position: absolute; left: 150px; top: 14px; }
+  #deshacer { position: absolute; left: 272px; top: 14px; }
+  #nueva { position: absolute; left: 160px; top: 14px; }
+  #titulo { display: none; }   /* no cabe junto a Nueva, Deshacer y Nivel; los movimientos salen al ganar */
 </style>
 </head>
 <body>
@@ -51,6 +52,13 @@
   var historia = [];
   var cw = 100, ch = 140, gap = 12, margen = 16, yCols = 260;
 
+  // todas: todas las cartas de las columnas boca arriba; saca: cuántas cartas saca del mazo cada vez
+  var NIV = {
+    facil: { todas: true, saca: 1 },
+    normal: { todas: false, saca: 1 },
+    dificil: { todas: false, saca: 3 }
+  };
+  var NV = NIV.normal, CLAVE_N = CLAVE;   // Normal guarda donde siempre; los otros niveles aparte
   function rojo(c) { return c.p === 1 || c.p === 2; }
   function ultima(arr) { return arr.length ? arr[arr.length - 1] : null; }
 
@@ -60,7 +68,7 @@
     J.barajar(baraja);
     S = { mazo: [], descarte: [], fund: [[], [], [], []], col: [[], [], [], [], [], [], []], movs: 0 };
     for (var i = 0; i < 7; i++) {
-      for (var k = 0; k <= i; k++) S.col[i].push(baraja.pop());
+      for (var k = 0; k <= i; k++) { var cc = baraja.pop(); if (NV.todas) cc.up = true; S.col[i].push(cc); }
       ultima(S.col[i]).up = true;
     }
     S.mazo = baraja;
@@ -68,7 +76,7 @@
   }
 
   function foto() { historia.push(JSON.stringify(S)); if (historia.length > 60) historia.shift(); }
-  function guardar() { J.guardar(CLAVE, { S: S, historia: historia.slice(-20) }); }
+  function guardar() { if (!S) return; J.guardar(CLAVE_N, { S: S, historia: historia.slice(-20) }); }
 
   // ---------- reglas ----------
   function aFundacion(c, f) {
@@ -113,7 +121,7 @@
     var origen = el.origen, num = el.num, idx = el.idx;
     if (origen === 'm') {
       foto();
-      if (S.mazo.length) { var c = S.mazo.pop(); c.up = true; S.descarte.push(c); }
+      if (S.mazo.length) { for (var q = 0; q < NV.saca && S.mazo.length; q++) { var c = S.mazo.pop(); c.up = true; S.descarte.push(c); } }
       else if (S.descarte.length) {
         while (S.descarte.length) { var d = S.descarte.pop(); d.up = false; S.mazo.push(d); }
       } else { historia.pop(); return; }
@@ -131,26 +139,34 @@
       J.tono(520, 0.07, 'triangle');
       S.movs++; voltearColumnas(); despues();
     } else {
-      el.className += ' mal';
-      setTimeout(function () { el.className = el.className.replace(' mal', ''); }, 320);
+      J.animar(el, 'sacude');
       J.tono(180, 0.12);
     }
   }
 
   function despues() {
+    animarSig = true;
     dibujar(); guardar();
     var total = 0;
     for (var i = 0; i < 4; i++) total += S.fund[i].length;
     if (total === 52) {
       J.tono(660, 0.2); setTimeout(function () { J.tono(880, 0.3); }, 150);
+      // las cuatro fundaciones brincan y echan chispas
+      var n = 0;
+      for (i = 0; i < ahora.length; i++) if (ahora[i].origen === 'f') {
+        J.animar(ahora[i].el, 'salto', null, 350 + n * 120);
+        (function (el, d) { setTimeout(function () { var p = J.centro(el); J.chispas(p.x, p.y, 10); }, d); })(ahora[i].el, 350 + n * 120);
+        n++;
+      }
       setTimeout(function () {
         J.dialogo('¡Ganaste! 🎉', 'Terminaste el solitario en ' + S.movs + ' movimientos.', [{ texto: 'Otra partida', accion: nueva }]);
-      }, 400);
+      }, 1300);
     }
   }
 
   // ---------- dibujo ----------
   function maquetar() {
+    if (!S) return;   // todavía no se elige el nivel
     var W = window.innerWidth, H = window.innerHeight;
     margen = 16; gap = Math.max(8, Math.floor(W * 0.012));
     cw = Math.floor((W - margen * 2 - gap * 6) / 7);
@@ -158,8 +174,11 @@
     ch = Math.floor(cw * 1.4);
     margen = Math.floor((W - cw * 7 - gap * 6) / 2);
     yCols = 92 + ch + 18;
+    if (W === ultW && H === ultH && antes.length) return;   // mismo tamaño: no redibuja (no corta las animaciones)
+    ultW = W; ultH = H;
     dibujar();
   }
+  var ultW = 0, ultH = 0;
 
   function x(i) { return margen + i * (cw + gap); }
 
@@ -175,6 +194,7 @@
     }
     el.origen = origen; el.num = num; el.idx = idx;
     mesa.appendChild(el);
+    ahora.push({ c: c, el: el, x: px, y: py, up: c.up, origen: origen });
     return el;
   }
   function hueco(px, py, txt, origen, num) {
@@ -188,7 +208,37 @@
     mesa.appendChild(el);
   }
 
+  // ---------- animación: cada carta recuerda dónde estaba y vuela a su lugar nuevo ----------
+  var antes = [], ahora = [], animarSig = false, repartiendo = false, yMazo = 92;
+  function buscarAntes(c) { for (var i = 0; i < antes.length; i++) if (antes[i].c === c) return antes[i]; return null; }
+  function animarCartas() {
+    var k, a, b;
+    if (repartiendo) {   // al repartir, las cartas salen volando del mazo una tras otra
+      var n = 0;
+      for (k = 0; k < ahora.length; k++) {
+        a = ahora[k];
+        if (a.origen !== 'c') continue;
+        J.volarDesde(a.el, x(0) - a.x, yMazo - a.y, n * 35, 380, -8);
+        if (a.up) J.animar(a.el, 'voltea2', null, n * 35 + 380);
+        n++;
+      }
+      return;
+    }
+    for (k = 0; k < ahora.length; k++) {
+      a = ahora[k]; b = buscarAntes(a.c);
+      if (b && (b.x !== a.x || b.y !== a.y)) {
+        J.volarDesde(a.el, b.x - a.x, b.y - a.y, 0, 300);
+        if (a.origen === 'f') (function (el) { setTimeout(function () { var p = J.centro(el); J.chispas(p.x, p.y, 6); }, 300); })(a.el);
+      } else if (!b && a.origen === 'd') {   // sacada del mazo: vuela y se voltea
+        J.volarDesde(a.el, x(0) - a.x, yMazo - a.y, 0, 280);
+        J.animar(a.el, 'voltea2', null, 120);
+      }
+      if (b && !b.up && a.up) J.animar(a.el, 'voltea2', null, 150);   // la que queda descubierta se voltea
+    }
+  }
+
   function dibujar() {
+    ahora = [];
     mesa.innerHTML = '';
     var y0 = 92, i, k;
     // mazo
@@ -223,9 +273,11 @@
       }
     }
     J.$('titulo').innerHTML = 'Movimientos: ' + S.movs;
+    if (animarSig || repartiendo) animarCartas();
+    antes = ahora; animarSig = repartiendo = false;
   }
 
-  function nueva() { repartir(); dibujar(); guardar(); }
+  function nueva() { repartir(); repartiendo = true; dibujar(); guardar(); }
 
   function elDe(t) { while (t && t !== mesa && t.origen === undefined) t = t.parentNode; return t && t.origen !== undefined ? t : null; }
   mesa.addEventListener('touchstart', function (e) { e.preventDefault(); tocar(elDe(e.target)); }, false);
@@ -243,10 +295,19 @@
   J.iniciarBarra(guardar);
   J.alRedimensionar(maquetar);
 
-  var g = J.cargar(CLAVE);
-  if (g && g.S && g.S.col) { S = g.S; historia = g.historia || []; }
-  else repartir();
-  maquetar();
+  var primera = true;
+  J.dificultad('solitario', function (n) {
+    NV = NIV[n]; CLAVE_N = n === 'normal' ? CLAVE : CLAVE + '-' + n;
+    var g = primera ? J.cargar(CLAVE_N) : null;   // al cambiar de nivel se empieza de nuevo
+    primera = false;
+    if (g && g.S && g.S.col) { S = g.S; historia = g.historia || []; }
+    else { repartir(); guardar(); repartiendo = true; }
+    ultW = 0; maquetar();
+  }, {
+    facil: 'Todas las cartas boca arriba.',
+    normal: 'Sacas del mazo de una en una.',
+    dificil: 'Sacas del mazo de tres en tres.'
+  });
 })();
 </script>
 </body>

@@ -43,6 +43,13 @@
   var manos = [[], []], pozo = [], cadena = [], turno = 0, sel = -1, pasadas = 0, fin = true, pensando = false;
   var cajasMano = [], cajaIzq = null, cajaDer = null, ultima = null;
   var marcador = J.cargar(CLAVE) || { tu: 0, compu: 0 };
+  // azar: cuánto se distrae al escoger ficha; piensa: si cuida quedarse con números para seguir poniendo
+  var NIV = {
+    facil: { azar: 30, piensa: false },
+    normal: { azar: 4, piensa: false },
+    dificil: { azar: 1, piensa: true }
+  };
+  var P = NIV.normal, ronda = 0;
 
   function izq() { return cadena[0].a; }
   function der() { return cadena[cadena.length - 1].b; }
@@ -64,6 +71,7 @@
     else p = f[0] === der() ? { a: f[0], b: f[1] } : { a: f[1], b: f[0] };
     if (lado === 'izq') cadena.unshift(p); else cadena.push(p);
     ultima = p; pasadas = 0; sel = -1;
+    animarUltima();
     J.tono(q === 0 ? 520 : 400, 0.08, 'triangle');
     if (!manos[q].length) { terminar(q, false); return true; }
     return false;
@@ -75,7 +83,8 @@
     for (var a = 0; a <= 6; a++) for (var b = a; b <= 6; b++) todas.push([a, b]);
     J.barajar(todas);
     manos = [todas.slice(0, 7), todas.slice(7, 14)]; pozo = todas.slice(14);
-    cadena = []; sel = -1; pasadas = 0; fin = false; ultima = null;
+    cadena = []; sel = -1; pasadas = 0; fin = false; ultima = null; ronda++;
+    J.animar(lienzo, 'entra');
     ordenarMano();
     // sale la mula más alta
     var quien = -1, cual = -1, m, q, i;
@@ -92,7 +101,7 @@
   function siguienteTurno() {
     if (fin) return;
     botones();
-    if (turno === 1) { pensando = true; estado('La compu está pensando…'); dibujar(); setTimeout(jugarCompu, 1000); }
+    if (turno === 1) { pensando = true; estado('La compu está pensando…'); dibujar(); var r = ronda; setTimeout(function () { if (r === ronda) jugarCompu(); }, 1000); }
     else {
       pensando = false;
       var j = jugables(0);
@@ -111,15 +120,24 @@
     var comio = 0, j = jugables(1);
     while (!j.length && pozo.length) { manos[1].push(pozo.pop()); comio++; j = jugables(1); }
     if (comio) J.aviso('La compu comió ' + comio + (comio === 1 ? ' ficha' : ' fichas'));
-    if (!j.length) { pasadas++; J.aviso('La compu pasa'); pensando = false; setTimeout(pasarTurno, 900); info(); dibujar(); return; }
+    if (!j.length) { pasadas++; J.aviso('La compu pasa'); pensando = false; var r = ronda; setTimeout(function () { if (r === ronda) pasarTurno(); }, 900); info(); dibujar(); return; }
     // prefiere las mulas y las fichas que valen más (para no quedarse con puntos)
-    var mejor = j[0], mv = -1;
+    var mejor = j[0], mv = -1e9, lado = null;
     for (var k = 0; k < j.length; k++) {
-      var f = manos[1][j[k]], v = f[0] + f[1] + (f[0] === f[1] ? 4 : 0) + Math.random() * 4;
-      if (v > mv) { mv = v; mejor = j[k]; }
+      var f = manos[1][j[k]], v = f[0] + f[1] + (f[0] === f[1] ? 4 : 0) + Math.random() * P.azar;
+      var ls0 = lados(f), l0 = J.uno(ls0);
+      if (P.piensa) {   // Difícil: escoge el lado que le deja un número que todavía tiene
+        var mejorL = -1;
+        for (var q = 0; q < ls0.length; q++) {
+          var queda = ls0[q] === 'izq' ? (f[1] === izq() ? f[0] : f[1]) : (f[0] === der() ? f[1] : f[0]), tengo = 0;
+          for (var h = 0; h < manos[1].length; h++) if (h !== j[k] && (manos[1][h][0] === queda || manos[1][h][1] === queda)) tengo++;
+          if (tengo > mejorL) { mejorL = tengo; l0 = ls0[q]; }
+        }
+        v += mejorL * 3;
+      }
+      if (v > mv) { mv = v; mejor = j[k]; lado = l0; }
     }
-    var ls = lados(manos[1][mejor]);
-    var acabo = poner(1, mejor, J.uno(ls));
+    var acabo = poner(1, mejor, lado);
     pensando = false;
     if (acabo) return;
     turno = 0; info(); maquetar(); siguienteTurno();
@@ -131,8 +149,11 @@
     if (q === 0) marcador.tu++; else marcador.compu++;
     J.guardar(CLAVE, marcador);
     info(); maquetar(); estado('');
+    var r = ronda;
     setTimeout(function () {
+      if (r !== ronda) return;
       if (q === 0) {
+        J.chispas(W / 2 - 120, H / 2, 10); J.chispas(W / 2 + 120, H / 2, 10);
         J.dialogo('¡Ganaste! 🎉', (porTranque ? 'Se trancó y sumaste menos puntos.' : 'Te quedaste sin fichas.') + '<br>La compu se quedó con ' + otro + ' puntos.', [{ texto: 'Otra ronda', accion: nuevaRonda }]);
       } else {
         J.triste();
@@ -145,7 +166,8 @@
     J.aviso('¡Se trancó!');
     if (a === b) {
       fin = true; botones(); estado('');
-      setTimeout(function () { J.dialogo('Empate', 'Se trancó y los dos sumaron ' + a + ' puntos.', [{ texto: 'Otra ronda', accion: nuevaRonda }]); }, 900);
+      var r = ronda;
+      setTimeout(function () { if (r === ronda) J.dialogo('Empate', 'Se trancó y los dos sumaron ' + a + ' puntos.', [{ texto: 'Otra ronda', accion: nuevaRonda }]); }, 900);
       return;
     }
     terminar(a < b ? 0 : 1, true);
@@ -269,8 +291,15 @@
           var ls = lados(manos[0][sel]);
           if ((esIzq && ls.indexOf('izq') >= 0) || (esDer && ls.indexOf('der') >= 0)) marca = '#4caf50';
         } else if (p === ultima) marca = '#f2c14e';
+        var k0 = p === ultima ? escalaUltima() : 1;
+        if (k0 !== 1) {   // la ficha recién puesta cae desde grande y rebota (dentro del canvas)
+          var cx = x + w / 2, cy = y + u;
+          ctx.save(); ctx.translate(cx, cy); ctx.scale(k0, k0); ctx.translate(-cx, -cy);
+          ctx.globalAlpha = Math.min(1, 0.3 + (1.6 - k0) * 1.2);
+        }
         if (mula) ficha(x, y, u, p.a, p.b, true, marca);
         else ficha(x, y + u / 2, u, ida ? p.a : p.b, ida ? p.b : p.a, false, marca);
+        if (k0 !== 1) ctx.restore();
         var caja = [x - u * 0.4, y - u * 0.3, w + u * 0.8, u * 2.6];
         if (esIzq) cajaIzq = caja;
         if (esDer) cajaDer = caja;
@@ -284,6 +313,22 @@
       if (cajaIzq) ctx.fillText('aquí', cajaIzq[0] + cajaIzq[2] / 2, cajaIzq[1] + 2);
       if (cajaDer && cajaDer !== cajaIzq) ctx.fillText('aquí', cajaDer[0] + cajaDer[2] / 2, cajaDer[1] + 2);
     }
+  }
+  // ---------- animación de la ficha recién puesta: ~350 ms con requestAnimationFrame ----------
+  var inicioAnim = 0, DUR_ANIM = 380;
+  var raf = window.requestAnimationFrame || window.webkitRequestAnimationFrame || function (f) { return setTimeout(f, 16); };
+  function ahora() { return new Date().getTime(); }
+  function escalaUltima() {
+    var t = (ahora() - inicioAnim) / DUR_ANIM;
+    if (t >= 1) return 1;
+    // de 1.6 a 1 con un rebotito (sale un poco por debajo de 1 y regresa)
+    var e = 1 - Math.pow(1 - t, 3);
+    return 1.6 - 0.6 * e - Math.sin(t * Math.PI) * 0.08;
+  }
+  function animarUltima() {
+    inicioAnim = ahora();
+    var paso = function () { dibujar(); if (ahora() - inicioAnim < DUR_ANIM) raf(paso); else dibujar(); };
+    raf(paso);
   }
   function dibujar() {
     if (!W) return;
@@ -321,7 +366,11 @@
   J.iniciarBarra();
   J.alRedimensionar(maquetar);
   maquetar();
-  nuevaRonda();
+  J.dificultad('domino', function (n) { P = NIV[n]; nuevaRonda(); }, {
+    facil: 'La compu pone cualquier ficha.',
+    normal: 'La compu suelta primero las fichas grandes.',
+    dificil: 'La compu se guarda números para no pasar.'
+  });
 })();
 </script>
 </body>

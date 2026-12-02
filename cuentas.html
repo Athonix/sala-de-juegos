@@ -44,6 +44,13 @@
   'use strict';
   var CLAVE = 'abuela-cuentas-v1';
   var est = J.cargar(CLAVE) || { tipo: 'suma', racha: 0, mejor: 0, bien: 0 };
+  // tope: hasta qué paso de dificultad sube con la racha; desde: en cuál empieza
+  var NIV = {
+    facil: { desde: 0, tope: 1 },
+    normal: { desde: 0, tope: 4 },
+    dificil: { desde: 2, tope: 4 }
+  };
+  var P = NIV.normal, R = est;   // R guarda la racha: Normal en los campos de siempre, los otros niveles aparte
   var resps = J.$('resps'), correcta = 0, bloqueado = false;
 
   function maquetar() {
@@ -56,7 +63,7 @@
     var bs = resps.childNodes;
     for (var k = 0; k < bs.length; k++) { bs[k].style.width = t + 'px'; bs[k].style.height = Math.floor(t * 0.6) + 'px'; bs[k].style.fontSize = Math.floor(t * 0.32) + 'px'; }
   }
-  function info() { J.$('info').innerHTML = 'Seguidas: ' + est.racha + ' &nbsp; Mejor racha: ' + est.mejor + ' &nbsp; Bien en total: ' + est.bien; }
+  function info() { J.$('info').innerHTML = 'Seguidas: ' + R.racha + ' &nbsp; Mejor racha: ' + R.mejor + ' &nbsp; Bien en total: ' + est.bien; }
   function marcarTipo() {
     var bs = J.$('tipos').getElementsByTagName('button');
     for (var k = 0; k < bs.length; k++) bs[k].className = 'btn chico ' + (bs[k].getAttribute('data-t') === est.tipo ? 'act' : 'claro');
@@ -64,7 +71,7 @@
   function nueva() {
     bloqueado = false;
     var tipo = est.tipo === 'mezcla' ? J.uno(['suma', 'resta', 'por']) : est.tipo;
-    var dif = Math.min(4, Math.floor(est.racha / 5)), a, b, txt;
+    var dif = Math.min(P.tope, P.desde + Math.floor(R.racha / 5)), a, b, txt;
     if (tipo === 'suma') { var tope = [10, 20, 50, 100, 500][dif]; a = 1 + J.azar(tope); b = 1 + J.azar(tope); correcta = a + b; txt = a + ' + ' + b; }
     else if (tipo === 'resta') { tope = [10, 20, 50, 100, 500][dif]; a = 2 + J.azar(tope); b = 1 + J.azar(a - 1); correcta = a - b; txt = a + ' − ' + b; }
     else { tope = [5, 7, 10, 10, 12][dif]; a = 2 + J.azar(tope - 1); b = 2 + J.azar(tope - 1); correcta = a * b; txt = a + ' × ' + b; }
@@ -80,6 +87,9 @@
     resps.innerHTML = '';
     for (var k = 0; k < ops.length; k++) { var e = document.createElement('button'); e.className = 'r'; e.innerHTML = ops[k]; e.valor = ops[k]; resps.appendChild(e); }
     maquetar(); info();
+    // la cuenta entra y las respuestas aparecen una tras otra
+    J.animar(J.$('cuenta'), 'entra');
+    J.escalonar(resps.childNodes, 'aparece', 70, 120);
   }
   J.toque(resps, function (x, y, obj) {
     var e = J.subir(obj, 'valor', resps);
@@ -88,12 +98,16 @@
     var bs = resps.childNodes;
     for (var k = 0; k < bs.length; k++) if (bs[k].valor === correcta) bs[k].className = 'r bien';
     if (e.valor === correcta) {
-      est.racha++; est.bien++; if (est.racha > est.mejor) est.mejor = est.racha;
+      R.racha++; est.bien++; if (R.racha > R.mejor) R.mejor = R.racha;
       J.tono(660, 0.1, 'triangle'); setTimeout(function () { J.tono(880, 0.12, 'triangle'); }, 90);
-      if (est.racha % 10 === 0) J.aviso('¡' + est.racha + ' seguidas!');
+      if (R.racha % 10 === 0) J.aviso('¡' + R.racha + ' seguidas!');
+      J.animar(e, 'salto');
+      var p = J.centro(e); J.chispas(p.x, p.y, R.racha >= 5 ? 12 : 7);
+      if (R.racha >= 3) J.puntos(R.racha + ' seguidas', p.x, p.y - 40, '#3d5a36');
       setTimeout(nueva, 700);
     } else {
-      e.className = 'r mal'; est.racha = 0; J.tono(200, 0.2);
+      e.className = 'r mal'; R.racha = 0; J.tono(200, 0.2); J.animar(e, 'sacude');
+      for (k = 0; k < bs.length; k++) if (bs[k].valor === correcta) J.animar(bs[k], 'rebote', null, 350);
       setTimeout(nueva, 1600);
     }
     J.guardar(CLAVE, est); info();
@@ -103,7 +117,16 @@
 
   J.iniciarBarra();
   J.alRedimensionar(maquetar);
-  marcarTipo(); nueva();
+  marcarTipo();
+  J.dificultad('cuentas', function (n) {
+    P = NIV[n];
+    if (n === 'normal') R = est; else { est[n] = est[n] || { racha: 0, mejor: 0 }; R = est[n]; }
+    nueva();
+  }, {
+    facil: 'Números chicos que no crecen tanto.',
+    normal: 'Empieza fácil y crece con la racha.',
+    dificil: 'Números grandes desde el principio.'
+  });
 })();
 </script>
 </body>

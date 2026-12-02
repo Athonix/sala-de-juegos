@@ -66,6 +66,18 @@
   var arriba = J.$('arriba'), abajo = J.$('abajo');
   var actual = null, letras = [], puestas = [], fin = false, ayudas = 0;
   var marcador = J.cargar(CLAVE) || { hechas: 0, vistas: [] };
+  // min y max: largo de las palabras; regala: pone la primera letra; pista: muestra la frase de pista
+  var NIV = {
+    facil: { min: 3, max: 5, regala: true, pista: true },
+    normal: { min: 3, max: 99, regala: false, pista: true },
+    dificil: { min: 6, max: 99, regala: false, pista: false }
+  };
+  var P = NIV.normal;
+  function sirve(w) { return w[0].length >= P.min && w[0].length <= P.max; }
+  function regalar() {   // Fácil: la primera letra ya viene puesta
+    if (!P.regala) return;
+    for (var i = 0; i < letras.length; i++) if (letras[i] === actual[0].charAt(0)) { puestas[0] = i; return; }
+  }
 
   function tam() { var W = J.ancho(); return Math.min(84, Math.floor((W - 30) / Math.max(5, actual[0].length)) - 12); }
   function maquetar() {
@@ -102,16 +114,21 @@
   }
   function nueva() {
     var opciones = [];
-    for (var k = 0; k < LISTA.length; k++) if (marcador.vistas.indexOf(LISTA[k][0]) < 0) opciones.push(LISTA[k]);
-    if (!opciones.length) { marcador.vistas = []; opciones = LISTA; }
+    for (var k = 0; k < LISTA.length; k++) if (sirve(LISTA[k]) && marcador.vistas.indexOf(LISTA[k][0]) < 0) opciones.push(LISTA[k]);
+    if (!opciones.length) {
+      for (k = 0; k < LISTA.length; k++) if (sirve(LISTA[k])) { var v = marcador.vistas.indexOf(LISTA[k][0]); if (v >= 0) marcador.vistas.splice(v, 1); opciones.push(LISTA[k]); }
+    }
     actual = J.uno(opciones);
     letras = actual[0].split('');
     do { J.barajar(letras); } while (letras.join('') === actual[0] && letras.length > 1);
-    puestas = []; fin = false; ayudas = 0;
+    puestas = []; fin = false; ayudas = 0; regalar();
     arriba.className = 'fila';
     J.$('dibujo').innerHTML = J.dibujo(actual[1], 'x');
-    J.$('pista').innerHTML = actual[2];
+    J.$('pista').innerHTML = P.pista ? actual[2] : '';
     pintar();
+    // el dibujo sale con un estirón y las letras revueltas suben una tras otra
+    J.animar(J.$('dibujo'), 'aparece');
+    J.escalonar(abajo.childNodes, 'sube', 60, 200);
   }
   function primerHueco() { for (var k = 0; k < actual[0].length; k++) if (puestas[k] === undefined) return k; return -1; }
   function revisar() {
@@ -121,9 +138,11 @@
       fin = true; arriba.className = 'fila bien';
       marcador.hechas++; marcador.vistas.push(actual[0]); J.guardar(CLAVE, marcador);
       J.fanfarria(); J.aviso('¡Muy bien!');
+      for (k = 0; k < arriba.childNodes.length; k++) J.animar(arriba.childNodes[k], 'salto', null, k * 70);
+      var pa = J.centro(arriba); J.chispas(pa.x, pa.y, 12);
       setTimeout(nueva, 1600);
     } else {
-      J.tono(200, 0.15); J.aviso('Casi… revisa el orden');
+      J.tono(200, 0.15); J.aviso('Casi… revisa el orden'); J.animar(arriba, 'sacude');
     }
   }
 
@@ -132,7 +151,12 @@
     if (!e || fin || puestas.indexOf(e.idx) >= 0) return;
     var h = primerHueco(); if (h < 0) return;
     puestas[h] = e.idx; J.tono(560, 0.05, 'triangle');
-    pintar(); revisar();
+    var de = e.getBoundingClientRect();
+    pintar();
+    // la letra vuela desde abajo hasta su hueco
+    var hu = arriba.childNodes[h], a = hu.getBoundingClientRect();
+    J.volarDesde(hu, Math.round(de.left - a.left), Math.round(de.top - a.top), 0, 320);
+    revisar();
   });
   J.toque(arriba, function (x, y, obj) {
     var e = J.subir(obj, 'hueco', arriba);
@@ -140,7 +164,7 @@
     puestas[e.hueco] = undefined; J.tono(400, 0.05);
     pintar();
   });
-  J.$('borrar').onclick = function () { if (fin) return; puestas = []; pintar(); };
+  J.$('borrar').onclick = function () { if (fin) return; puestas = []; regalar(); pintar(); };
   J.$('saltar').onclick = function () { nueva(); };
   J.$('ayuda').onclick = function () {
     if (fin) return;
@@ -167,7 +191,11 @@
 
   J.iniciarBarra();
   J.alRedimensionar(maquetar);
-  nueva();
+  J.dificultad('ordena', function (n) { P = NIV[n]; nueva(); }, {
+    facil: 'Palabras cortas y te regala la primera letra.',
+    normal: 'Cualquier palabra, con dibujo y pista.',
+    dificil: 'Palabras largas, solo con el dibujo.'
+  });
 })();
 </script>
 </body>

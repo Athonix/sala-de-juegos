@@ -11,6 +11,7 @@
 <link rel="stylesheet" href="comun.css">
 <style>
   #zona { position: absolute; left: 50%; top: 100px; width: 760px; margin-left: -380px; text-align: center; }
+  #reloj { font-size: 26px; font-weight: 700; color: #b5402c; min-height: 4px; margin-bottom: 6px; }
   #tema { font-size: 22px; color: #7a6650; margin-bottom: 10px; }
   #preg { font-size: 34px; font-weight: 700; line-height: 1.3; margin-bottom: 30px; min-height: 90px; }
   .op { display: block; width: 100%; margin: 0 0 16px 0; padding: 20px; border: 3px solid #e3d5bc; border-radius: 18px;
@@ -30,7 +31,7 @@
   <div id="info"></div>
 </div>
 <div id="zona">
-  <div id="tema"></div>
+  <div id="tema"></div><div id="reloj"></div>
   <div id="preg"></div>
   <div id="ops"></div>
   <div id="dato"></div>
@@ -104,6 +105,14 @@
   ];
   var ops = J.$('ops'), actual = null, respondida = false;
   var est = J.cargar(CLAVE) || { bien: 0, total: 0, vistas: [] };
+  // cuantas: opciones para escoger; tiempo: segundos para contestar (0 = sin prisa)
+  var NIV = {
+    facil: { cuantas: 2, tiempo: 0 },
+    normal: { cuantas: 4, tiempo: 0 },
+    dificil: { cuantas: 4, tiempo: 20 }
+  };
+  var NV = NIV.normal, reloj = null, quedan = 0;
+  function pararReloj() { if (reloj) { clearInterval(reloj); reloj = null; } J.$('reloj').innerHTML = ''; }
 
   function info() { J.$('info').innerHTML = 'Aciertos: ' + est.bien + ' de ' + est.total; }
   function nueva() {
@@ -115,31 +124,59 @@
     J.$('tema').innerHTML = actual[0];
     J.$('preg').innerHTML = actual[1];
     J.$('dato').innerHTML = ''; J.$('sig').style.display = 'none';
-    var opciones = J.barajar([actual[2], actual[3], actual[4], actual[5]]);
+    var malas = J.barajar([actual[3], actual[4], actual[5]]).slice(0, NV.cuantas - 1);
+    var opciones = J.barajar([actual[2]].concat(malas));
     ops.innerHTML = '';
-    for (k = 0; k < 4; k++) {
+    pararReloj();
+    if (NV.tiempo) {   // Difícil: hay que contestar antes de que se acabe el tiempo
+      quedan = NV.tiempo; J.$('reloj').innerHTML = quedan + ' s';
+      reloj = setInterval(function () {
+        quedan--; J.$('reloj').innerHTML = quedan + ' s';
+        if (quedan <= 0) { pararReloj(); contestar(null); }
+      }, 1000);
+    }
+    for (k = 0; k < opciones.length; k++) {
       var b = document.createElement('button'); b.className = 'op';
       b.innerHTML = ['A', 'B', 'C', 'D'][k] + ')&nbsp; ' + opciones[k]; b.resp = opciones[k];
       ops.appendChild(b);
     }
     info();
+    // la pregunta entra y las opciones suben una tras otra
+    J.animar(J.$('preg'), 'entra');
+    J.escalonar(ops.childNodes, 'sube', 90, 200);
   }
   J.toque(ops, function (x, y, obj) {
     var b = J.subir(obj, 'resp', ops);
-    if (!b || respondida) return;
+    if (b) contestar(b);
+  });
+  function contestar(b) {
+    if (respondida) return;
+    pararReloj();
     respondida = true; est.total++;
     var bs = ops.childNodes;
     for (var k = 0; k < bs.length; k++) if (bs[k].resp === actual[2]) bs[k].className = 'op bien';
-    if (b.resp === actual[2]) { est.bien++; J.fanfarria(); J.aviso('¡Correcto!'); }
-    else { b.className = 'op mal'; J.tono(200, 0.2); }
+    if (b && b.resp === actual[2]) {
+      est.bien++; J.fanfarria(); J.aviso('¡Correcto!');
+      J.animar(b, 'salto'); var p = J.centro(b); J.chispas(p.x - 120, p.y, 8); J.chispas(p.x + 120, p.y, 8);
+    }
+    else if (b) {
+      b.className = 'op mal'; J.tono(200, 0.2); J.animar(b, 'sacude');
+      for (k = 0; k < bs.length; k++) if (bs[k].resp === actual[2]) J.animar(bs[k], 'rebote', null, 350);   // la buena se asoma
+    }
+    else { J.tono(200, 0.2); J.aviso('Se acabó el tiempo'); }
     J.$('dato').innerHTML = actual[6];
+    J.animar(J.$('dato'), 'sube', null, 300);
     J.$('sig').style.display = 'inline-block';
     J.guardar(CLAVE, est); info();
-  });
+  }
   J.$('sig').onclick = nueva;
 
   J.iniciarBarra();
-  nueva();
+  J.dificultad('preguntas', function (n) { NV = NIV[n]; nueva(); }, {
+    facil: 'Solo 2 respuestas para escoger.',
+    normal: '4 respuestas, sin prisa.',
+    dificil: '4 respuestas y 20 segundos para contestar.'
+  });
 })();
 </script>
 </body>

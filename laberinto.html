@@ -29,13 +29,22 @@
   'use strict';
   var CLAVE = 'abuela-laberinto-v1';
   var lienzo = J.$('lienzo'), ctx = lienzo.getContext('2d');
-  var nivel = (J.cargar(CLAVE) || {}).nivel || 1;
+  var datos = J.cargar(CLAVE) || {}, nivel = datos.nivel || 1;
+  // base y tope: de qué ancho empieza el laberinto y hasta dónde crece
+  var NIV = {
+    facil: { base: 3, tope: 9 },
+    normal: { base: 4, tope: 16 },
+    dificil: { base: 7, tope: 18 }
+  };
+  var dif = 'normal', P = NIV.normal;
+  // el avance de Normal sigue en «nivel» (el de antes); los otros niveles tienen el suyo
+  function claveNivel() { return dif === 'normal' ? 'nivel' : 'nivel-' + dif; }
   var C = 5, F = 4, cel = 60, paredes = [], cam = [], yo = 0, meta = 0, arrastrando = false, listo = false;
   // paredes[i] = [arriba, derecha, abajo, izquierda]
 
   function generar() {
     var W = J.ancho(), H = J.alto();
-    C = Math.min(16, 4 + nivel);
+    C = Math.min(P.tope, P.base + nivel);
     F = Math.max(3, Math.round(C * (H - 110) / (W - 30)));
     paredes = []; var visto = [];
     for (var i = 0; i < C * F; i++) { paredes.push([1, 1, 1, 1]); visto.push(false); }
@@ -53,6 +62,7 @@
     }
     yo = 0; meta = C * F - 1; cam = [0]; listo = true;
     maquetar();
+    J.animar(lienzo, 'entra');
   }
   function maquetar() {
     if (!listo) return;
@@ -124,8 +134,12 @@
     dibujar();
     if (yo === meta) {
       arrastrando = false; listo = false;
-      nivel++; J.guardar(CLAVE, { nivel: nivel }); J.fanfarria();
-      setTimeout(function () { J.dialogo('¡Llegaste! 🌸', 'La catarina encontró la flor.', [{ texto: 'Siguiente laberinto', accion: generar }]); }, 400);
+      nivel++; datos[claveNivel()] = nivel; J.guardar(CLAVE, datos); J.fanfarria();
+      // chispas y letrero sobre la flor
+      var r = lienzo.getBoundingClientRect(), m = centro(meta);
+      J.chispas(r.left + m[0], r.top + m[1], 12);
+      J.puntos('&iexcl;Llegaste!', r.left + m[0], r.top + m[1] - 30, '#3d5a36');
+      setTimeout(function () { J.dialogo('¡Llegaste! 🌸', 'La catarina encontró la flor.', [{ texto: 'Siguiente laberinto', accion: generar }]); }, 1000);
     }
   }
   function empieza(x, y) {
@@ -144,7 +158,14 @@
 
   J.iniciarBarra();
   J.alRedimensionar(maquetar);
-  generar();
+  J.dificultad('laberinto', function (n) {
+    dif = n; P = NIV[n]; nivel = datos[claveNivel()] || 1; arrastrando = false;
+    generar();
+  }, {
+    facil: 'Laberintos chicos con caminos anchos.',
+    normal: 'Empieza chico y crece en cada nivel.',
+    dificil: 'Laberintos grandes desde el principio.'
+  });
 })();
 </script>
 </body>

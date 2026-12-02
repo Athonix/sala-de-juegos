@@ -1,5 +1,5 @@
 CACHE MANIFEST
-# version 20261202-124419
+# version 20261202-143801
 
 CACHE:
 bloques.html
@@ -26,6 +26,7 @@ mahjong.html
 memorama.html
 ordena.html
 palabra.html
+parchis.html
 piano.html
 pintar.html
 preguntas.html
@@ -56,6 +57,7 @@ iconos/mahjong.png
 iconos/memorama.png
 iconos/ordena.png
 iconos/palabra.png
+iconos/parchis.png
 iconos/piano.png
 iconos/pintar.png
 iconos/preguntas.png

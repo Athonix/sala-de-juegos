@@ -41,7 +41,16 @@
   var W = 0, H = 0, U = 10;                 // U = unidad de tamaño
   var rana, plataformas, camara, altura, record = 0, jugando = false, ultimo = 0;
   var inclinacion = 0, dedo = 0;            // -1 izquierda, 1 derecha
-  var g = J.cargar(CLAVE); if (g) record = g.record || 0;
+  var datos = J.cargar(CLAVE) || {}; record = datos.record || 0;
+  // ancho: tamaño de las plataformas; faciles: cuántas anchas al principio; mueve: desde qué altura se mueven; vel: rapidez del juego
+  var NIV = {
+    facil: { ancho: 1.35, faciles: 16, mueve: 5000, vel: 0.85 },
+    normal: { ancho: 1, faciles: 8, mueve: 1500, vel: 1 },
+    dificil: { ancho: 0.8, faciles: 4, mueve: 600, vel: 1.1 }
+  };
+  var dif = 'normal', P = NIV.normal;
+  // el récord de Normal sigue en «record» (el de antes); los otros niveles tienen el suyo
+  function claveRecord() { return dif === 'normal' ? 'record' : 'record-' + dif; }
 
   function maquetar() {
     W = window.innerWidth; H = window.innerHeight;
@@ -52,9 +61,9 @@
   }
 
   function nuevaPlataforma(y, facil) {
-    var ancho = facil ? U * 20 : U * (13 - Math.min(5, altura / 3000));
+    var ancho = (facil ? U * 20 : U * (13 - Math.min(5, altura / 3000))) * P.ancho;
     if (facil) return { x: W / 2 - ancho / 2 + (Math.random() - 0.5) * W * 0.35, y: y, w: ancho, vx: 0 };
-    var mueve = altura > 1500 && Math.random() < 0.25;
+    var mueve = altura > P.mueve && Math.random() < 0.25;
     return { x: Math.random() * (W - ancho), y: y, w: ancho, vx: mueve ? (Math.random() < 0.5 ? -1 : 1) * U * 8 : 0 };
   }
 
@@ -65,7 +74,7 @@
     plataformas = [{ x: W / 2 - U * 8, y: H - U * 6, w: U * 16, vx: 0 }];
     var y = H - U * 6;
     var n = 0;
-    while (y > -H) { y -= U * (8 + Math.random() * 6); plataformas.push(nuevaPlataforma(y, n < 8)); n++; }
+    while (y > -H) { y -= U * (8 + Math.random() * 6); plataformas.push(nuevaPlataforma(y, n < P.faciles)); n++; }
   }
 
   var SALTO = 0;
@@ -87,6 +96,7 @@
       if (rana.vy > 0 && pieAntes <= p.y && pie >= p.y && rana.x > p.x - rana.r * 0.5 && rana.x < p.x + p.w + rana.r * 0.5) {
         rana.y = p.y - rana.r * 0.8;
         rana.vy = SALTO;
+        rana.aplasta = p.golpe = Date.now();   // para el aplastón de la rana y el hundimiento de la plataforma
         J.tono(520, 0.07, 'triangle');
       }
     }
@@ -121,8 +131,11 @@
       var nx = (i * 0.29 * W + 60) % W;
       ctx.beginPath(); ctx.arc(nx, ny, U * 6, 0, Math.PI * 2); ctx.arc(nx + U * 6, ny + U, U * 5, 0, Math.PI * 2); ctx.arc(nx - U * 6, ny + U, U * 4, 0, Math.PI * 2); ctx.fill();
     }
+    var ahora = Date.now();
     for (i = 0; i < plataformas.length; i++) {
       var p = plataformas[i], y = p.y - camara;
+      var tg = p.golpe ? (ahora - p.golpe) / 260 : 1;
+      if (tg < 1) y += Math.sin(tg * Math.PI) * U * 0.9;   // se hunde tantito cuando la rana brinca en ella
       ctx.fillStyle = p.vx ? '#4f8fbf' : '#8a5a33';
       redondo(p.x, y, p.w, U * 2.2, U);
       ctx.fillStyle = p.vx ? '#7fb6dd' : '#6fae4f';
@@ -131,6 +144,12 @@
     ctx.save();
     ctx.translate(rana.x, rana.y - camara);
     ctx.scale(-rana.mira, 1);
+    // al tocar la plataforma se aplasta y luego se estira hacia arriba (de hule)
+    var ta = rana.aplasta ? (ahora - rana.aplasta) / 320 : 1;
+    if (ta < 1) {
+      var sq = Math.sin(ta * Math.PI * 2) * (1 - ta) * 0.35;
+      ctx.translate(0, rana.r * 0.8); ctx.scale(1 + sq, 1 - sq); ctx.translate(0, -rana.r * 0.8);
+    }
     var t = Math.round(rana.r * 2.4);
     if (RANA.complete) ctx.drawImage(RANA, -t / 2, -t / 2, t, t);
     ctx.restore();
@@ -151,7 +170,7 @@
     var ahora = Date.now();
     var dt = Math.min(0.04, (ahora - ultimo) / 1000);
     ultimo = ahora;
-    paso(dt);
+    paso(dt * P.vel);
     dibujar();
     if (jugando) raf(ciclo);
   }
@@ -167,7 +186,7 @@
     var metros = Math.floor(altura / U / 2);
     var nuevo = metros > record;
     if (nuevo) record = metros;
-    J.guardar(CLAVE, { record: record });
+    datos[claveRecord()] = record; J.guardar(CLAVE, datos);
     J.$('info').innerHTML = 'Récord: ' + record + ' m';
     J.tono(300, 0.25); setTimeout(function () { J.tono(220, 0.3); }, 160);
     J.dialogo('¡Oh, se cayó!', 'La ranita subió <b>' + metros + ' metros</b>.' + (nuevo ? '<br>¡Nuevo récord!' : '<br>Tu récord es ' + record + ' m.'),
@@ -197,6 +216,15 @@
   J.$('info').innerHTML = 'Récord: ' + record + ' m';
   J.alRedimensionar(maquetar);
   maquetar();
+  J.dificultad('brincos', function (n) {
+    jugando = false; J.$('inicio').style.display = 'block';
+    dif = n; P = NIV[n]; record = datos[claveRecord()] || 0;
+    J.$('info').innerHTML = 'Récord: ' + record + ' m';
+  }, {
+    facil: 'Plataformas anchas y quietas, y la rana va despacio.',
+    normal: 'Plataformas normales; arriba se empiezan a mover.',
+    dificil: 'Plataformas angostas que se mueven pronto.'
+  });
 })();
 </script>
 </body>

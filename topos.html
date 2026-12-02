@@ -39,7 +39,16 @@
   var CLAVE = 'abuela-topos-v1';
   var BICHOS = ['topo', 'raton', 'conejo', 'topo'], N = 9;
   var campo = J.$('campo'), hoyos = [], arriba = [], puntos = 0, tiempo = 0, jugando = false, timerJ = null, timerS = null, alto = 100;
-  var record = (J.cargar(CLAVE) || {}).record || 0;
+  var datos = J.cargar(CLAVE) || {};
+  // Normal = como siempre. lento: cuánto más tiempo se quedan asomados; gallina: qué tan seguido sale.
+  var NIV = {
+    facil: { lento: 1.5, ritmo: 1.35, gallina: 0.1, acelera: false },
+    normal: { lento: 1, ritmo: 1, gallina: 0.18, acelera: true },
+    dificil: { lento: 0.72, ritmo: 0.8, gallina: 0.26, acelera: true }
+  };
+  var nivel = 'normal', P = NIV.normal, record = 0;
+  // el récord de Normal sigue en «record» (el de antes); los otros niveles tienen el suyo
+  function claveRecord() { return nivel === 'normal' ? 'record' : 'record-' + nivel; }
 
   for (var i = 0; i < N; i++) {
     var h = document.createElement('div'); h.className = 'hoyo'; h.n = i;
@@ -71,21 +80,23 @@
     if (!jugando) return;
     var libres = [];
     for (var k = 0; k < N; k++) if (arriba[k] === null) libres.push(k);
+    var paso = P.acelera ? 60 - tiempo : 0;
     if (libres.length) {
-      var h = J.uno(libres), gallina = Math.random() < 0.18;
+      var h = J.uno(libres), gallina = Math.random() < P.gallina;
       arriba[h] = { gallina: gallina, golpe: false };
       hoyos[h].bicho.innerHTML = J.dibujo(gallina ? 'gallina' : J.uno(BICHOS), 'x');
       mover(h, 0);
-      var dura = Math.max(750, 1500 - (60 - tiempo) * 10);
+      var dura = Math.max(750, 1500 - paso * 10) * P.lento;
       setTimeout(function () { if (arriba[h] && !arriba[h].golpe) { arriba[h] = null; mover(h, alto); } }, dura);
     }
-    timerS = setTimeout(asomar, Math.max(420, 900 - (60 - tiempo) * 7));
+    timerS = setTimeout(asomar, Math.max(420, 900 - paso * 7) * P.ritmo);
   }
   function empezar() {
     J.$('inicio').style.display = 'none';
     puntos = 0; tiempo = 60; jugando = true;
     for (var k = 0; k < N; k++) { arriba[k] = null; esconder(k, true); }
     info(); asomar();
+    J.escalonar(campo.childNodes, 'aparece', 60);   // los hoyos aparecen uno tras otro
     timerJ = setInterval(function () {
       tiempo--; info();
       if (tiempo <= 0) terminar();
@@ -94,7 +105,7 @@
   function terminar() {
     jugando = false; clearInterval(timerJ); clearTimeout(timerS);
     var nuevo = puntos > record;
-    if (nuevo) { record = puntos; J.guardar(CLAVE, { record: record }); }
+    if (nuevo) { record = puntos; datos[claveRecord()] = record; J.guardar(CLAVE, datos); }
     info(); J.fanfarria();
     J.dialogo('¡Se acabó el tiempo!', 'Hiciste <b>' + puntos + ' puntos</b>.' + (nuevo ? '<br>¡Nuevo récord!' : ''),
       [{ texto: 'Otra vez', accion: empezar }, { texto: 'Descansar', claro: true, accion: function () { J.$('inicio').style.display = 'block'; } }]);
@@ -106,8 +117,14 @@
     var a = arriba[h.n];
     if (!a || a.golpe) return;
     a.golpe = true;
-    if (a.gallina) { puntos = Math.max(0, puntos - 3); J.tono(180, 0.2); J.aviso('¡La gallina no! −3'); }
-    else { puntos++; J.tono(700, 0.07, 'square'); hoyos[h.n].bicho.innerHTML = J.dibujo('estrella', 'x'); }
+    var pc = J.centro(hoyos[h.n].bicho);
+    if (a.gallina) { puntos = Math.max(0, puntos - 3); J.tono(180, 0.2); J.aviso('¡La gallina no! −3'); J.animar(hoyos[h.n].bicho.firstChild, 'sacude'); J.puntos('&minus;3', pc.x, pc.y - 30, '#c0392b'); }
+    else {
+      puntos++; J.tono(700, 0.07, 'square'); hoyos[h.n].bicho.innerHTML = J.dibujo('estrella', 'x');
+      // la estrella gira, salen chispas y un +1 flotando
+      J.animar(hoyos[h.n].bicho.firstChild, 'gira');
+      J.chispas(pc.x, pc.y, 6); J.puntos('+1', pc.x, pc.y - 30);
+    }
     info();
     setTimeout(function () { arriba[h.n] = null; mover(h.n, alto); }, 250);
   });
@@ -115,7 +132,17 @@
 
   J.iniciarBarra();
   J.alRedimensionar(maquetar);
-  maquetar(); info();
+  maquetar();
+  J.dificultad('topos', function (n) {
+    if (jugando) { jugando = false; clearInterval(timerJ); clearTimeout(timerS); J.$('inicio').style.display = 'block'; }
+    nivel = n; P = NIV[n]; record = datos[claveRecord()] || 0;
+    for (var k = 0; k < N; k++) { arriba[k] = null; esconder(k, true); }
+    puntos = 0; tiempo = 60; info();
+  }, {
+    facil: 'Se asoman despacio y casi no sale la gallina.',
+    normal: 'Van más rápido conforme pasa el tiempo.',
+    dificil: 'Muy rápidos y sale más la gallina.'
+  });
 })();
 </script>
 </body>

@@ -15,6 +15,7 @@
   .c.x { color: #c0392b; }
   .c.o { color: #2a5d8f; }
   .c.gana { background: #f6dc9a; }
+  .c span { display: inline-block; }
   #marcador { position: absolute; left: 0; right: 0; bottom: 18px; text-align: center; font-size: 26px; }
   #marcador b { font-size: 32px; }
 </style>
@@ -36,6 +37,8 @@
   'use strict';
   var CLAVE = 'abuela-gato-v1';
   var tab = J.$('tab'), els = [], t = [], turno = 'x', fin = false, empieza = 'x';
+  // qué tan seguido se distrae la compu (Normal = como siempre)
+  var DISTRAE = { facil: 0.6, normal: 0.3, dificil: 0.08 }, distrae = 0.3;
   var cuenta = J.cargar(CLAVE) || { tu: 0, compu: 0, empate: 0 };
   var LINEAS = [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]];
 
@@ -85,7 +88,7 @@
     var libres = [], k;
     for (k = 0; k < 9; k++) if (!t[k]) libres.push(k);
     // a veces se distrae, para que la abuela pueda ganar
-    if (Math.random() < 0.3) return J.uno(libres);
+    if (Math.random() < distrae) return J.uno(libres);
     var mejor = -99, opciones = [];
     for (k = 0; k < libres.length; k++) {
       t[libres[k]] = 'o';
@@ -96,11 +99,15 @@
     return J.uno(opciones);
   }
 
+  var previo = [];
   function pintar() {
     for (var k = 0; k < 9; k++) {
-      els[k].innerHTML = t[k] === 'x' ? 'X' : t[k] === 'o' ? 'O' : '';
-      els[k].className = 'c ' + t[k];
+      var nuevo = t[k] && !previo[k];
+      els[k].innerHTML = t[k] === 'x' ? '<span>X</span>' : t[k] === 'o' ? '<span>O</span>' : '';
+      els[k].className = 'c ' + t[k] + J.anim(els[k]);
+      if (nuevo) J.animar(els[k].firstChild, 'aparece');   // la X o la O sale con un estirón
     }
+    previo = t.slice();
     J.$('marcador').innerHTML = 'T&uacute;: <b>' + cuenta.tu + '</b> &nbsp;&nbsp; Compu: <b>' + cuenta.compu + '</b> &nbsp;&nbsp; Empates: <b>' + cuenta.empate + '</b>';
   }
 
@@ -110,7 +117,16 @@
       fin = true;
       var msg;
       if (g) {
-        for (var k = 0; k < 3; k++) els[g[k]].className += ' gana';
+        for (var k = 0; k < 3; k++) {
+          els[g[k]].className += ' gana';
+          (function (el, i, tuya) {   // la línea ganadora brinca casilla por casilla y se queda latiendo
+            setTimeout(function () {
+              if (!fin) return;
+              if (tuya) { var p = J.centro(el); J.chispas(p.x, p.y, 8); }
+              J.animar(el.firstChild, 'salto', function () { if (fin && el.firstChild) J.animar(el.firstChild, 'latido'); });
+            }, 130 * i);
+          })(els[g[k]], k, t[g[0]] === 'x');
+        }
         if (t[g[0]] === 'x') { cuenta.tu++; msg = '¡Ganaste! 🎉'; J.fanfarria(); }
         else { cuenta.compu++; msg = 'Ganó la compu'; J.triste(); }
       } else { cuenta.empate++; msg = 'Empate'; J.tono(440, 0.2); }
@@ -124,7 +140,8 @@
 
   function nueva() {
     t = ['', '', '', '', '', '', '', '', ''];
-    fin = false;
+    fin = false; previo = t.slice();
+    J.escalonar(els, 'aparece', 45);   // las casillas aparecen una tras otra
     empieza = empieza === 'x' ? 'o' : 'x';
     turno = empieza;
     pintar();
@@ -153,8 +170,11 @@
   J.iniciarBarra();
   J.alRedimensionar(maquetar);
   maquetar();
-  empieza = 'o';
-  nueva();
+  J.dificultad('gato', function (n) { distrae = DISTRAE[n]; empieza = 'o'; nueva(); }, {
+    facil: 'La compu se distrae seguido.',
+    normal: 'La compu a veces se equivoca.',
+    dificil: 'La compu casi no se equivoca.'
+  });
 })();
 </script>
 </body>

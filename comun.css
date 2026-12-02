@@ -74,3 +74,128 @@ body {
 
 /* dibujo dentro de una casilla, carta o ficha */
 .dibujo { display: block; width: 100%; height: 100%; pointer-events: none; }
+
+/* ---------- nivel de dificultad (J.dificultad) ---------- */
+#nivel { position: absolute; right: 92px; top: 15px; padding-left: 14px; padding-right: 16px; font-size: 19px; }
+#nivel.oculto { display: none; }
+.barritas { display: inline-block; height: 21px; margin-right: 8px; vertical-align: -3px; }
+.barritas i { display: inline-block; width: 6px; margin-right: 3px; border-radius: 2px; background: #d8c7a8; vertical-align: bottom; }
+.barritas.b1 i.llena { background: #5f9a4a; }
+.barritas.b2 i.llena { background: #d99a2b; }
+.barritas.b3 i.llena { background: #d8573a; }
+#caja .btn.nivel { display: block; width: 100%; margin: 0 0 12px 0; padding: 11px 22px 10px 22px; text-align: left;
+  background: #fffaf0; color: #3a2a1f; border: 3px solid #e6d7bb; box-shadow: 0 5px 0 #d8c7a8; }
+#caja .btn.nivel:active { box-shadow: 0 1px 0 #d8c7a8; }
+#caja .btn.nivel.actual { border-color: #3d5a36; background: #f1f5e6; }
+#caja .btn.nivel .barritas { margin-right: 14px; vertical-align: -1px; }
+#caja .btn.nivel b { font-size: 27px; }
+#caja .btn.nivel small { display: block; font-size: 18px; font-weight: 500; color: #7a6650; margin: 3px 0 0 41px; line-height: 1.25; }
+@media (max-width: 800px) { #nivel .barritas { margin-right: 6px; } }
+
+/* ---------- animaciones de la ventana de niveles ----------
+   Solo transform y opacity (el iPad 2 las mueve con la tarjeta gráfica, sin trabarse). */
+#caja .btn.nivel { -webkit-animation: subeNivel 0.5s cubic-bezier(0.2, 0.9, 0.25, 1.15) both; animation: subeNivel 0.5s cubic-bezier(0.2, 0.9, 0.25, 1.15) both; }
+#caja .btn.nivel:nth-child(1) { -webkit-animation-delay: 0.08s; animation-delay: 0.08s; }
+#caja .btn.nivel:nth-child(2) { -webkit-animation-delay: 0.18s; animation-delay: 0.18s; }
+#caja .btn.nivel:nth-child(3) { -webkit-animation-delay: 0.28s; animation-delay: 0.28s; }
+@-webkit-keyframes subeNivel { 0% { opacity: 0; -webkit-transform: translate3d(0, 26px, 0) scale(0.96); } 100% { opacity: 1; -webkit-transform: translate3d(0, 0, 0) scale(1); } }
+@keyframes subeNivel { 0% { opacity: 0; transform: translate3d(0, 26px, 0) scale(0.96); } 100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); } }
+/* las barritas crecen desde abajo, una tras otra */
+#caja .btn.nivel .barritas i, #nivel.recien .barritas i {
+  -webkit-transform-origin: 50% 100%; transform-origin: 50% 100%;
+  -webkit-animation: creceBarra 0.45s cubic-bezier(0.3, 1.6, 0.5, 1) both; animation: creceBarra 0.45s cubic-bezier(0.3, 1.6, 0.5, 1) both; }
+#caja .btn.nivel:nth-child(1) .barritas i { -webkit-animation-delay: 0.35s; animation-delay: 0.35s; }
+#caja .btn.nivel:nth-child(2) .barritas i { -webkit-animation-delay: 0.45s; animation-delay: 0.45s; }
+#caja .btn.nivel:nth-child(3) .barritas i { -webkit-animation-delay: 0.55s; animation-delay: 0.55s; }
+#caja .btn.nivel .barritas i:nth-child(2), #nivel.recien .barritas i:nth-child(2) { -webkit-animation-delay: 0.53s; animation-delay: 0.53s; }
+#caja .btn.nivel .barritas i:nth-child(3), #nivel.recien .barritas i:nth-child(3) { -webkit-animation-delay: 0.66s; animation-delay: 0.66s; }
+@-webkit-keyframes creceBarra { 0% { -webkit-transform: scaleY(0.1); } 100% { -webkit-transform: scaleY(1); } }
+@keyframes creceBarra { 0% { transform: scaleY(0.1); } 100% { transform: scaleY(1); } }
+/* el nivel que está puesto respira despacito */
+#caja .btn.nivel.actual { -webkit-animation: subeNivel 0.5s cubic-bezier(0.2, 0.9, 0.25, 1.15) both, respira 2.4s ease-in-out 0.9s infinite; animation: subeNivel 0.5s cubic-bezier(0.2, 0.9, 0.25, 1.15) both, respira 2.4s ease-in-out 0.9s infinite; }
+@-webkit-keyframes respira { 0%, 100% { -webkit-transform: scale(1); } 50% { -webkit-transform: scale(1.025); } }
+@keyframes respira { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.025); } }
+/* al tocar, se hunde un poquito */
+#caja .btn.nivel:active { -webkit-transform: translate3d(0, 4px, 0) scale(0.98); transform: translate3d(0, 4px, 0) scale(0.98); }
+/* botón de la barra: brinca cuando cambias de nivel */
+#nivel.recien { -webkit-animation: brinco 0.6s cubic-bezier(0.3, 1.5, 0.5, 1); animation: brinco 0.6s cubic-bezier(0.3, 1.5, 0.5, 1); }
+@-webkit-keyframes brinco { 0% { -webkit-transform: scale(0.6); } 60% { -webkit-transform: scale(1.12); } 100% { -webkit-transform: scale(1); } }
+@keyframes brinco { 0% { transform: scale(0.6); } 60% { transform: scale(1.12); } 100% { transform: scale(1); } }
+
+/* =====================================================================
+   ANIMACIONES DE LOS JUEGOS (J.animar, J.voltear, J.puntos, J.chispas…)
+   Solo transform y opacity, con -webkit-: el iPad 2 las mueve con la tarjeta
+   gráfica. Nada de sombras ni filtros animados.
+   Uso: J.animar(el, 'rebote')  →  pone la clase .a-rebote y la quita al terminar.
+   ===================================================================== */
+.a-rebote, .a-aparece, .a-salto, .a-sacude, .a-latido, .a-voltea1, .a-voltea2, .a-entra, .a-sube, .a-encoge, .a-gira {
+  -webkit-animation-fill-mode: both; animation-fill-mode: both;
+  -webkit-backface-visibility: hidden; backface-visibility: hidden; }
+
+/* cae y se aplasta tantito al tocar fondo, como si fuera de hule */
+.a-rebote { -webkit-transform-origin: 50% 100%; transform-origin: 50% 100%;
+  -webkit-animation-name: jRebote; animation-name: jRebote; -webkit-animation-duration: 0.5s; animation-duration: 0.5s; -webkit-animation-timing-function: ease-out; animation-timing-function: ease-out; }
+@-webkit-keyframes jRebote { 0% { -webkit-transform: scale(1, 1); } 25% { -webkit-transform: scale(1.16, 0.8); } 50% { -webkit-transform: scale(0.92, 1.1); } 75% { -webkit-transform: scale(1.04, 0.96); } 100% { -webkit-transform: scale(1, 1); } }
+@keyframes jRebote { 0% { transform: scale(1, 1); } 25% { transform: scale(1.16, 0.8); } 50% { transform: scale(0.92, 1.1); } 75% { transform: scale(1.04, 0.96); } 100% { transform: scale(1, 1); } }
+
+/* sale de la nada con un pequeño estirón */
+.a-aparece { -webkit-animation-name: jAparece; animation-name: jAparece; -webkit-animation-duration: 0.42s; animation-duration: 0.42s; -webkit-animation-timing-function: cubic-bezier(0.2, 0.9, 0.3, 1.3); animation-timing-function: cubic-bezier(0.2, 0.9, 0.3, 1.3); }
+@-webkit-keyframes jAparece { 0% { opacity: 0; -webkit-transform: scale(0.2); } 60% { opacity: 1; } 100% { opacity: 1; -webkit-transform: scale(1); } }
+@keyframes jAparece { 0% { opacity: 0; transform: scale(0.2); } 60% { opacity: 1; } 100% { opacity: 1; transform: scale(1); } }
+
+/* brinca de gusto (pareja encontrada, línea ganadora) */
+.a-salto { -webkit-animation-name: jSalto; animation-name: jSalto; -webkit-animation-duration: 0.6s; animation-duration: 0.6s; -webkit-animation-timing-function: ease-out; animation-timing-function: ease-out; }
+@-webkit-keyframes jSalto { 0% { -webkit-transform: translate3d(0,0,0) scale(1); } 30% { -webkit-transform: translate3d(0,-22px,0) scale(1.1); } 55% { -webkit-transform: translate3d(0,0,0) scale(1.05, 0.93); } 75% { -webkit-transform: translate3d(0,-6px,0) scale(1.02); } 100% { -webkit-transform: translate3d(0,0,0) scale(1); } }
+@keyframes jSalto { 0% { transform: translate3d(0,0,0) scale(1); } 30% { transform: translate3d(0,-22px,0) scale(1.1); } 55% { transform: translate3d(0,0,0) scale(1.05, 0.93); } 75% { transform: translate3d(0,-6px,0) scale(1.02); } 100% { transform: translate3d(0,0,0) scale(1); } }
+
+/* dice «no» con la cabeza (jugada que no se puede, pareja equivocada) */
+.a-sacude { -webkit-animation-name: jSacude; animation-name: jSacude; -webkit-animation-duration: 0.45s; animation-duration: 0.45s; }
+@-webkit-keyframes jSacude { 0%, 100% { -webkit-transform: translate3d(0,0,0); } 20% { -webkit-transform: translate3d(-10px,0,0) rotate(-3deg); } 40% { -webkit-transform: translate3d(9px,0,0) rotate(2deg); } 60% { -webkit-transform: translate3d(-6px,0,0); } 80% { -webkit-transform: translate3d(3px,0,0); } }
+@keyframes jSacude { 0%, 100% { transform: translate3d(0,0,0); } 20% { transform: translate3d(-10px,0,0) rotate(-3deg); } 40% { transform: translate3d(9px,0,0) rotate(2deg); } 60% { transform: translate3d(-6px,0,0); } 80% { transform: translate3d(3px,0,0); } }
+
+/* late sin parar (las fichas que ganaron) — se quita con J.parar(el) */
+.a-latido { -webkit-animation-name: jLatido; animation-name: jLatido; -webkit-animation-duration: 0.8s; animation-duration: 0.8s; -webkit-animation-iteration-count: infinite; animation-iteration-count: infinite; -webkit-animation-timing-function: ease-in-out; animation-timing-function: ease-in-out; }
+@-webkit-keyframes jLatido { 0%, 100% { -webkit-transform: scale(1); } 50% { -webkit-transform: scale(1.12); } }
+@keyframes jLatido { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.12); } }
+
+/* voltear en 3D: primera mitad (se pone de canto) y segunda mitad (regresa ya cambiada) */
+.a-voltea1 { -webkit-animation-name: jVoltea1; animation-name: jVoltea1; -webkit-animation-duration: 0.2s; animation-duration: 0.2s; -webkit-animation-timing-function: ease-in; animation-timing-function: ease-in; }
+.a-voltea2 { -webkit-animation-name: jVoltea2; animation-name: jVoltea2; -webkit-animation-duration: 0.26s; animation-duration: 0.26s; -webkit-animation-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1.25); animation-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1.25); }
+@-webkit-keyframes jVoltea1 { 0% { -webkit-transform: perspective(600px) rotateY(0deg) scale(1); } 100% { -webkit-transform: perspective(600px) rotateY(90deg) scale(1.08); } }
+@keyframes jVoltea1 { 0% { transform: perspective(600px) rotateY(0deg) scale(1); } 100% { transform: perspective(600px) rotateY(90deg) scale(1.08); } }
+@-webkit-keyframes jVoltea2 { 0% { -webkit-transform: perspective(600px) rotateY(-90deg) scale(1.08); } 100% { -webkit-transform: perspective(600px) rotateY(0deg) scale(1); } }
+@keyframes jVoltea2 { 0% { transform: perspective(600px) rotateY(-90deg) scale(1.08); } 100% { transform: perspective(600px) rotateY(0deg) scale(1); } }
+
+/* el tablero llega al empezar la partida */
+.a-entra { -webkit-animation-name: jEntra; animation-name: jEntra; -webkit-animation-duration: 0.55s; animation-duration: 0.55s; -webkit-animation-timing-function: cubic-bezier(0.2, 0.9, 0.25, 1.1); animation-timing-function: cubic-bezier(0.2, 0.9, 0.25, 1.1); }
+@-webkit-keyframes jEntra { 0% { opacity: 0; -webkit-transform: translate3d(0,40px,0) scale(0.92); } 100% { opacity: 1; -webkit-transform: translate3d(0,0,0) scale(1); } }
+@keyframes jEntra { 0% { opacity: 0; transform: translate3d(0,40px,0) scale(0.92); } 100% { opacity: 1; transform: translate3d(0,0,0) scale(1); } }
+
+/* sube desde abajo (piezas que aparecen escalonadas) */
+.a-sube { -webkit-animation-name: jSube; animation-name: jSube; -webkit-animation-duration: 0.4s; animation-duration: 0.4s; -webkit-animation-timing-function: cubic-bezier(0.2, 0.9, 0.3, 1.2); animation-timing-function: cubic-bezier(0.2, 0.9, 0.3, 1.2); }
+@-webkit-keyframes jSube { 0% { opacity: 0; -webkit-transform: translate3d(0,24px,0) scale(0.8); } 100% { opacity: 1; -webkit-transform: translate3d(0,0,0) scale(1); } }
+@keyframes jSube { 0% { opacity: 0; transform: translate3d(0,24px,0) scale(0.8); } 100% { opacity: 1; transform: translate3d(0,0,0) scale(1); } }
+
+/* se encoge y desaparece (algo que se quita del tablero) */
+.a-encoge { -webkit-animation-name: jEncoge; animation-name: jEncoge; -webkit-animation-duration: 0.35s; animation-duration: 0.35s; -webkit-animation-timing-function: ease-in; animation-timing-function: ease-in; }
+@-webkit-keyframes jEncoge { 0% { opacity: 1; -webkit-transform: scale(1); } 30% { opacity: 1; -webkit-transform: scale(1.15); } 100% { opacity: 0; -webkit-transform: scale(0.1); } }
+@keyframes jEncoge { 0% { opacity: 1; transform: scale(1); } 30% { opacity: 1; transform: scale(1.15); } 100% { opacity: 0; transform: scale(0.1); } }
+
+/* da una vuelta completa (premio) */
+.a-gira { -webkit-animation-name: jGira; animation-name: jGira; -webkit-animation-duration: 0.7s; animation-duration: 0.7s; -webkit-animation-timing-function: cubic-bezier(0.3, 0.9, 0.3, 1.1); animation-timing-function: cubic-bezier(0.3, 0.9, 0.3, 1.1); }
+@-webkit-keyframes jGira { 0% { -webkit-transform: rotate(0deg) scale(1); } 50% { -webkit-transform: rotate(200deg) scale(1.2); } 100% { -webkit-transform: rotate(360deg) scale(1); } }
+@keyframes jGira { 0% { transform: rotate(0deg) scale(1); } 50% { transform: rotate(200deg) scale(1.2); } 100% { transform: rotate(360deg) scale(1); } }
+
+/* puntos que flotan hacia arriba («+10», «¡Pareja!») */
+.jflota { position: absolute; z-index: 60; pointer-events: none; white-space: nowrap;
+  font-size: 34px; font-weight: 800; color: #d8573a; letter-spacing: -0.5px;
+  text-shadow: 0 3px 0 #fff, 0 -2px 0 #fff, 2px 0 0 #fff, -2px 0 0 #fff;
+  -webkit-animation: jFlota 1.1s cubic-bezier(0.2, 0.7, 0.3, 1) both; animation: jFlota 1.1s cubic-bezier(0.2, 0.7, 0.3, 1) both; }
+@-webkit-keyframes jFlota { 0% { opacity: 0; -webkit-transform: translate3d(-50%, 10px, 0) scale(0.5); } 18% { opacity: 1; -webkit-transform: translate3d(-50%, -10px, 0) scale(1.2); } 35% { -webkit-transform: translate3d(-50%, -22px, 0) scale(1); } 75% { opacity: 1; } 100% { opacity: 0; -webkit-transform: translate3d(-50%, -80px, 0) scale(1); } }
+@keyframes jFlota { 0% { opacity: 0; transform: translate3d(-50%, 10px, 0) scale(0.5); } 18% { opacity: 1; transform: translate3d(-50%, -10px, 0) scale(1.2); } 35% { transform: translate3d(-50%, -22px, 0) scale(1); } 75% { opacity: 1; } 100% { opacity: 0; transform: translate3d(-50%, -80px, 0) scale(1); } }
+
+/* chispitas que salen disparadas (J.chispas): se mueven con transition, cada una a su lado */
+.jchispa { position: absolute; z-index: 59; pointer-events: none; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%;
+  -webkit-transition: -webkit-transform 0.6s cubic-bezier(0.1, 0.8, 0.3, 1), opacity 0.6s ease-in;
+  transition: transform 0.6s cubic-bezier(0.1, 0.8, 0.3, 1), opacity 0.6s ease-in; }
+.jchispa.estrella { width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 0; background: none; }

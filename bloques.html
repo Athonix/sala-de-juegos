@@ -53,6 +53,14 @@
     [[0,0],[0,1],[0,2],[1,0],[2,0]], [[0,0],[0,1],[0,2],[1,2],[2,2]]
   ];
 
+  // n: tamaño del tablero; formas: qué piezas pueden salir (Fácil sin las largas ni el cuadro de 3×3)
+  var CHICAS = [0, 1, 2, 3, 4, 5, 6, 9, 11, 12, 13, 14];
+  var NIV = {
+    facil: { n: 10, formas: CHICAS },
+    normal: { n: 10, formas: null },
+    dificil: { n: 8, formas: null }
+  };
+  var NV = NIV.normal, CLAVE_N = CLAVE;   // Normal guarda donde siempre; los otros niveles aparte
   var tablero = J.$('tablero'), bandeja = J.$('bandeja'), arrastre = J.$('arrastre');
   var celdas = [];     // celdas[f][c] = color o null
   var blqEls = [];     // elementos de bloque en el tablero
@@ -67,7 +75,7 @@
     return g;
   }
   function nuevaPieza() {
-    var i = Math.floor(Math.random() * FORMAS.length);
+    var i = NV.formas ? J.uno(NV.formas) : Math.floor(Math.random() * FORMAS.length);
     return { forma: i, color: COLORES[Math.floor(Math.random() * COLORES.length)], usada: false };
   }
   function medida(forma) {
@@ -88,11 +96,13 @@
   }
 
   function guardar() {
-    J.guardar(CLAVE, { celdas: celdas, piezas: piezas, puntos: puntos, record: record });
+    if (!celdas.length) return;   // todavía no se elige el nivel
+    J.guardar(CLAVE_N, { celdas: celdas, piezas: piezas, puntos: puntos, record: record });
   }
 
   // ---------- dibujo ----------
   function maquetar() {
+    if (!celdas.length) return;   // todavía no se elige el nivel
     var w = window.innerWidth, h = window.innerHeight - 80;
     var horizontal = w > h;
     var lado;
@@ -146,7 +156,7 @@
     blqEls = [];
     for (var f = 0; f < N; f++) {
       for (var c = 0; c < N; c++) {
-        if (celdas[f][c]) blqEls.push(bloque(tablero, PAD + c * tam + 2, PAD + f * tam + 2, tam - 4, celdas[f][c]));
+        if (celdas[f][c]) { var nb = bloque(tablero, PAD + c * tam + 2, PAD + f * tam + 2, tam - 4, celdas[f][c]); nb.f = f; nb.c = c; blqEls.push(nb); }
       }
     }
   }
@@ -213,6 +223,9 @@
     for (ff = 0; ff < N; ff++) { llena = true; for (cc = 0; cc < N; cc++) if (!celdas[ff][cc]) { llena = false; break; } if (llena) filas.push(ff); }
     for (cc = 0; cc < N; cc++) { llena = true; for (ff = 0; ff < N; ff++) if (!celdas[ff][cc]) { llena = false; break; } if (llena) cols.push(cc); }
     pintarTablero();
+    // los bloques recién puestos se asientan con un rebote
+    for (k = 0; k < blqEls.length; k++) for (var q = 0; q < forma.length; q++)
+      if (blqEls[k].f === f + forma[q][0] && blqEls[k].c === c + forma[q][1]) J.animar(blqEls[k], 'rebote', null, q * 25);
     var lineas = filas.length + cols.length;
     if (lineas) {
       var quitar = {};
@@ -227,19 +240,27 @@
       var bl = tablero.querySelectorAll('.blq');
       for (k = 0; k < bl.length; k++) {
         var bx = Math.floor((parseInt(bl[k].style.left, 10) - PAD) / tam), by = Math.floor((parseInt(bl[k].style.top, 10) - PAD) / tam);
-        if (quitar[by * N + bx]) bl[k].className = 'blq sale';
+        if (quitar[by * N + bx]) {   // se van en ola, uno tras otro
+          bl[k].style.webkitTransitionDelay = bl[k].style.transitionDelay = ((bx + by) * 22) + 'ms';
+          bl[k].className = 'blq sale';
+        }
       }
+      var pt = J.centro(tablero);
+      J.chispas(pt.x, pt.y, 8 + lineas * 4);
+      J.puntos('+' + (lineas * 10 * lineas), pt.x, pt.y - 30);
       puntos += lineas * 10 * lineas;
       J.tono(660, 0.25); setTimeout(function () { J.tono(880, 0.25); }, 120);
       J.aviso(lineas >= 3 ? '¡Increíble!' : lineas === 2 ? '¡Excelente!' : '¡Muy bien!');
-      setTimeout(pintarTablero, 280);
+      setTimeout(pintarTablero, 300 + N * 2 * 22);
     }
     if (puntos > record) record = puntos;
-    if (piezas[0].usada && piezas[1].usada && piezas[2].usada) piezas = [nuevaPieza(), nuevaPieza(), nuevaPieza()];
+    var nuevas = piezas[0].usada && piezas[1].usada && piezas[2].usada;
+    if (nuevas) piezas = [nuevaPieza(), nuevaPieza(), nuevaPieza()];
     pintarBandeja();
+    if (nuevas) llegan();
     pintarDatos();
     guardar();
-    setTimeout(revisarFin, lineas ? 320 : 50);
+    setTimeout(revisarFin, lineas ? 360 + N * 2 * 22 : 50);
   }
 
   function revisarFin() {
@@ -254,7 +275,10 @@
     piezas = [nuevaPieza(), nuevaPieza(), nuevaPieza()];
     puntos = 0;
     pintarTablero(); pintarBandeja(); pintarDatos(); guardar();
+    J.animar(tablero, 'entra'); llegan();
   }
+  // las tres piezas nuevas llegan una tras otra con un estirón
+  function llegan() { J.escalonar(bandeja.querySelectorAll('.pieza'), 'aparece', 110, 150); }
 
   function pintarDatos() {
     J.$('titulo').innerHTML = puntos + ' puntos';
@@ -298,7 +322,7 @@
     quitarPrevia();
     var d = destino(a.px, a.py);
     if (cabe(FORMAS[piezas[a.i].forma], d.f, d.c)) colocar(a.i, d.f, d.c);
-    else if (a.pz) a.pz.style.visibility = '';
+    else if (a.pz) { a.pz.style.visibility = ''; J.animar(a.pz, 'sacude'); }
   }
 
   bandeja.addEventListener('touchstart', function (e) { e.preventDefault(); var t = e.touches[0]; empezar(t.clientX, t.clientY, e.target); }, false);
@@ -311,15 +335,25 @@
   J.iniciarBarra(guardar);
   J.alRedimensionar(maquetar);
 
-  var g = J.cargar(CLAVE);
-  if (g && g.celdas && g.piezas) {
-    celdas = g.celdas; piezas = g.piezas; puntos = g.puntos || 0; record = g.record || 0;
-  } else {
-    celdas = vacio(); piezas = [nuevaPieza(), nuevaPieza(), nuevaPieza()];
-  }
-  maquetar();
-  pintarDatos();
-  setTimeout(revisarFin, 300);
+  var primera = true;
+  J.dificultad('bloques', function (n) {
+    NV = NIV[n]; N = NV.n; CLAVE_N = n === 'normal' ? CLAVE : CLAVE + '-' + n;
+    var g = J.cargar(CLAVE_N);
+    record = (g && g.record) || 0;
+    if (primera && g && g.celdas && g.piezas && g.celdas.length === N) {
+      celdas = g.celdas; piezas = g.piezas; puntos = g.puntos || 0;
+    } else {   // al cambiar de nivel se empieza de nuevo (el récord se queda)
+      celdas = vacio(); piezas = [nuevaPieza(), nuevaPieza(), nuevaPieza()]; puntos = 0;
+    }
+    primera = false; arr = null;
+    maquetar();
+    pintarDatos(); guardar();
+    setTimeout(revisarFin, 300);
+  }, {
+    facil: 'Solo piezas chicas.',
+    normal: 'Tablero de 10 por 10 con todas las piezas.',
+    dificil: 'Tablero chico de 8 por 8.'
+  });
 })();
 </script>
 </body>

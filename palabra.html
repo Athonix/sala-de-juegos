@@ -12,8 +12,8 @@
 <style>
   #flor { position: absolute; width: 160px; height: 160px; }
   .petalo { position: absolute; left: 55px; top: 0; width: 50px; height: 70px; border-radius: 50%; background: #e889a6;
-    -webkit-transform-origin: 25px 80px; transform-origin: 25px 80px; -webkit-transition: opacity 0.5s; transition: opacity 0.5s; }
-  .petalo.cae { opacity: 0.08; }
+    -webkit-transform-origin: 25px 80px; transform-origin: 25px 80px; -webkit-transition: opacity 0.9s ease-in, -webkit-transform 0.9s ease-in; transition: opacity 0.9s ease-in, transform 0.9s ease-in; }
+  .petalo.cae { opacity: 0; }
   #centro { position: absolute; left: 55px; top: 55px; width: 50px; height: 50px; border-radius: 50%; background: #f2c230; }
   #tallo { position: absolute; left: 77px; top: 105px; width: 6px; height: 80px; background: #3d7a36; }
   #pista { position: absolute; left: 0; right: 0; text-align: center; font-size: 26px; color: #7a6650; }
@@ -57,14 +57,26 @@
   var TECLAS = 'QWERTYUIOPASDFGHJKLÑZXCVBNM';
   var flor = J.$('flor'), petalos = [], palabra = '', tema = '', usadas = {}, errores = 0, fin = false, PETALOS = 7;
   var marcador = J.cargar(CLAVE) || { ganadas: 0 };
+  // Normal = como siempre. Fácil: palabras cortas, más pétalos y ya trae puesta la primera letra.
+  // Difícil: palabras largas y menos pétalos.
+  var NIV = {
+    facil: { petalos: 9, min: 1, max: 6, regalo: true },
+    normal: { petalos: 7, min: 1, max: 99, regalo: false },
+    dificil: { petalos: 5, min: 7, max: 99, regalo: false }
+  };
+  var P = NIV.normal, i;
 
-  for (var i = 0; i < PETALOS; i++) {
-    var p = document.createElement('div'); p.className = 'petalo';
-    var g = 'rotate(' + Math.round(i * 360 / PETALOS) + 'deg)';
-    p.style.webkitTransform = g; p.style.transform = g;
-    flor.appendChild(p); petalos.push(p);
-  }
   var cen = document.createElement('div'); cen.id = 'centro'; flor.appendChild(cen);
+  function armarFlor() {
+    for (var k = 0; k < petalos.length; k++) flor.removeChild(petalos[k]);
+    petalos = [];
+    for (k = 0; k < PETALOS; k++) {
+      var p = document.createElement('div'); p.className = 'petalo';
+      var g = 'rotate(' + Math.round(k * 360 / PETALOS) + 'deg)';
+      p.style.webkitTransform = g; p.style.transform = g; p.giro = Math.round(k * 360 / PETALOS);
+      flor.insertBefore(p, cen); petalos.push(p);
+    }
+  }
 
   var teclas = J.$('teclas');
   for (i = 0; i < TECLAS.length; i++) {
@@ -94,20 +106,29 @@
     for (k = 0; k < ls.length; k++) { ls[k].style.width = lw + 'px'; ls[k].style.fontSize = Math.floor(lw * 0.85) + 'px'; ls[k].style.lineHeight = Math.floor(lw * 1.15) + 'px'; }
   }
 
+  var vistas = [];
   function pintar() {
-    var zona = J.$('palabra'), completa = true;
+    var zona = J.$('palabra'), completa = true, n = 0;
     zona.innerHTML = '';
     for (var k = 0; k < palabra.length; k++) {
       var ch = palabra.charAt(k), d = document.createElement('div');
       d.className = 'letra';
       if (usadas[ch] || fin) d.innerHTML = ch; else { d.innerHTML = '&nbsp;'; completa = false; }
       zona.appendChild(d);
+      if ((usadas[ch] || fin) && !vistas[k]) J.animar(d, 'aparece', null, (n++) * 90);   // la letra nueva sale con un estirón
+      vistas[k] = usadas[ch] || fin;
     }
-    for (k = 0; k < PETALOS; k++) petalos[k].className = 'petalo' + (k < errores ? ' cae' : '');
+    for (k = 0; k < PETALOS; k++) {
+      var cae = k < errores, pe = petalos[k];
+      pe.className = 'petalo' + (cae ? ' cae' : '');
+      // el pétalo se cae girando hacia abajo (y regresa a su lugar en la palabra nueva)
+      var tr = cae ? 'translate3d(' + (k % 2 ? 30 : -30) + 'px,170px,0) rotate(' + (pe.giro + (k % 2 ? 70 : -70)) + 'deg)' : 'rotate(' + pe.giro + 'deg)';
+      pe.style.webkitTransform = pe.style.transform = tr;
+    }
     var bs = teclas.getElementsByTagName('button');
     for (k = 0; k < bs.length; k++) {
       var l = bs[k].letra;
-      bs[k].className = 't' + (usadas[l] ? (palabra.indexOf(l) >= 0 ? ' si' : ' no') : '');
+      bs[k].className = 't' + (usadas[l] ? (palabra.indexOf(l) >= 0 ? ' si' : ' no') : '') + J.anim(bs[k]);
     }
     J.$('pista').innerHTML = 'Pista: <b>' + tema + '</b>';
     J.$('info').innerHTML = 'Pétalos: ' + (PETALOS - errores) + ' &nbsp; Adivinadas: ' + marcador.ganadas;
@@ -117,8 +138,12 @@
 
   function nueva() {
     var temas = []; for (var k in TEMAS) temas.push(k);
-    tema = J.uno(temas); palabra = J.uno(TEMAS[tema]);
-    usadas = {}; errores = 0; fin = false;
+    tema = J.uno(temas);
+    var lista = [], todas = TEMAS[tema];
+    for (k = 0; k < todas.length; k++) if (todas[k].length >= P.min && todas[k].length <= P.max) lista.push(todas[k]);
+    palabra = J.uno(lista.length ? lista : todas);
+    usadas = {}; errores = 0; fin = false; vistas = [];
+    if (P.regalo) usadas[palabra.charAt(0)] = true;
     pintar();
   }
 
@@ -126,21 +151,29 @@
     var b = J.subir(obj, 'letra', teclas);
     if (!b || fin || usadas[b.letra]) return;
     usadas[b.letra] = true;
-    if (palabra.indexOf(b.letra) >= 0) J.tono(620, 0.08, 'triangle');
-    else { errores++; J.tono(200, 0.12); }
+    if (palabra.indexOf(b.letra) >= 0) { J.tono(620, 0.08, 'triangle'); J.animar(b, 'rebote'); }
+    else { errores++; J.tono(200, 0.12); J.animar(b, 'sacude'); }
     var completa = pintar();
     if (completa) {
       fin = true; marcador.ganadas++; J.guardar(CLAVE, marcador); J.fanfarria(); pintar();
-      setTimeout(function () { J.dialogo('¡Adivinaste! 🎉', 'Era <b>' + palabra + '</b>.', [{ texto: 'Otra palabra', accion: nueva }]); }, 600);
+      // la palabra entera brinca letra por letra y la flor echa chispas
+      var ls = J.$('palabra').childNodes;
+      for (var i = 0; i < ls.length; i++) J.animar(ls[i], 'salto', null, 250 + i * 70);
+      var pf = J.centro(flor); J.chispas(pf.x, pf.y, 12); J.animar(flor, 'gira');
+      setTimeout(function () { J.dialogo('¡Adivinaste! 🎉', 'Era <b>' + palabra + '</b>.', [{ texto: 'Otra palabra', accion: nueva }]); }, 1300);
     } else if (errores >= PETALOS) {
-      fin = true; pintar(); J.triste();
+      fin = true; pintar(); J.triste(); J.animar(flor, 'sacude');
       setTimeout(function () { J.dialogo('Se cayeron los pétalos', 'La palabra era <b>' + palabra + '</b>.', [{ texto: 'Otra palabra', accion: nueva }]); }, 600);
     }
   });
 
   J.iniciarBarra();
   J.alRedimensionar(maquetar);
-  nueva();
+  J.dificultad('palabra', function (n) { P = NIV[n]; PETALOS = P.petalos; armarFlor(); nueva(); }, {
+    facil: 'Palabras cortas, 9 pétalos y te regala la primera letra.',
+    normal: 'Cualquier palabra y 7 pétalos.',
+    dificil: 'Palabras largas y solo 5 pétalos.'
+  });
 })();
 </script>
 </body>

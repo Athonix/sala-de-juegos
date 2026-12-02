@@ -87,9 +87,21 @@
   }
   function inicio(p) {
     if (sello) {
-      var tam = 90, im = IMGS[sello];
-      if (im.complete) ctx.drawImage(im, p[0] - tam / 2, p[1] - tam / 2, tam, tam);
-      J.tono(600, 0.06, 'triangle'); guardar(); return;
+      var tam = 90, im = IMGS[sello], r = lienzo.getBoundingClientRect();
+      // el sello sale con un estirón encima de la hoja y al final se queda pegado en el dibujo
+      var vista = document.createElement('img');
+      vista.src = im.src; vista.alt = '';
+      vista.style.cssText = 'position:absolute;pointer-events:none;z-index:40;width:' + tam + 'px;height:' + tam + 'px;left:' + Math.round(r.left + p[0] - tam / 2) + 'px;top:' + Math.round(r.top + p[1] - tam / 2) + 'px';
+      document.body.appendChild(vista);
+      J.chispas(r.left + p[0], r.top + p[1], 7);
+      (function (im2, x, y) {
+        J.animar(vista, 'aparece', function () {
+          if (im2.complete) ctx.drawImage(im2, x - tam / 2, y - tam / 2, tam, tam);
+          if (vista.parentNode) vista.parentNode.removeChild(vista);
+          guardar();
+        });
+      })(im, p[0], p[1]);
+      J.tono(600, 0.06, 'triangle'); return;
     }
     dibujando = true; ultX = p[0]; ultY = p[1];
     ctx.fillStyle = color; ctx.beginPath(); ctx.arc(p[0], p[1], grosor / 2, 0, Math.PI * 2); ctx.fill();
@@ -122,7 +134,7 @@
         { texto: 'No', claro: true }]);
       return;
     }
-    J.tono(700, 0.03); marcar();
+    J.tono(700, 0.03); marcar(); J.animar(h, 'rebote');
   });
 
   J.iniciarBarra(guardar);

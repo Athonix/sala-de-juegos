@@ -21,9 +21,6 @@
   }
   .tecla.borrar { background: #e3d5bc; color: #3b2f22; }
   .tecla.hecho { opacity: 0.3; }
-  #niveles { position: absolute; left: 0; right: 0; top: 140px; text-align: center; display: none; }
-  #niveles h2 { font-size: 34px; margin-bottom: 26px; }
-  #niveles .btn { display: block; width: 340px; margin: 0 auto 18px auto; font-size: 28px; padding: 22px; }
 </style>
 </head>
 <body>
@@ -35,12 +32,6 @@
 </div>
 <div id="rejilla"></div>
 <div id="teclado"></div>
-<div id="niveles">
-  <h2>Elige el nivel</h2>
-  <button class="btn" data-q="38">F&aacute;cil</button>
-  <button class="btn" data-q="47">Normal</button>
-  <button class="btn" data-q="53">Dif&iacute;cil</button>
-</div>
 <div id="aviso"></div>
 <div id="capa"><div id="caja"><h2 id="ctitulo"></h2><p id="ctexto"></p><div id="cbotones"></div></div></div>
 <script src="comun.js"></script>
@@ -185,7 +176,7 @@
       else if (v && v !== sol[i]) cl += ' error';
       if (i === sel) cl += ' sel';
       else if (vSel && v === vSel) cl += ' mismo';
-      d.className = cl;
+      d.className = cl + J.anim(d);
     }
     var teclas = teclado.childNodes;
     for (var k = 0; k < teclas.length; k++) {
@@ -198,6 +189,24 @@
     J.$('info').innerHTML = faltan ? 'Faltan ' + faltan + ' casillas' : '';
   }
 
+  // si con esa casilla se completó bien una fila, columna o cuadro, sus casillas brincan en ola
+  function completos(i) {
+    var grupos = [[], [], []];
+    for (var k = 0; k < 81; k++) {
+      if (fila(k) === fila(i)) grupos[0].push(k);
+      if (col(k) === col(i)) grupos[1].push(k);
+      if (caja(k) === caja(i)) grupos[2].push(k);
+    }
+    var hubo = false;
+    for (var g = 0; g < 3; g++) {
+      var bien = true;
+      for (k = 0; k < 9; k++) if (act[grupos[g][k]] !== sol[grupos[g][k]]) bien = false;
+      if (!bien) continue;
+      hubo = true;
+      for (k = 0; k < 9; k++) if (grupos[g][k] !== i) J.animar(els[grupos[g][k]], 'salto', null, 80 + k * 45);
+    }
+    if (hubo) { var p = J.centro(els[i]); J.chispas(p.x, p.y, 8); }
+  }
   function guardar() { if (sol.length) J.guardar(CLAVE, { sol: sol, ini: ini, act: act, nivel: nivel }); }
 
   function poner(v) {
@@ -205,35 +214,33 @@
     act[sel] = v;
     J.tono(v && v !== sol[sel] ? 200 : 500, 0.08, 'triangle');
     pintar(); guardar();
+    if (v && v !== sol[sel]) J.animar(els[sel], 'sacude');
+    else if (v) { J.animar(els[sel], 'aparece'); completos(sel); }
     for (var i = 0; i < 81; i++) if (act[i] !== sol[i]) return;
     J.borrar(CLAVE);
+    // todo el tablero hace una ola en diagonal y salen chispas
+    for (i = 0; i < 81; i++) J.animar(els[i], 'salto', null, 300 + (fila(i) + col(i)) * 45);
+    var pr = J.centro(rejilla); J.chispas(pr.x, pr.y, 14);
     setTimeout(function () {
       J.tono(660, 0.2); setTimeout(function () { J.tono(880, 0.3); }, 150);
-      J.dialogo('¡Lo resolviste! 🎉', 'Terminaste el sudoku ' + nivel.toLowerCase() + '.', [{ texto: 'Otro sudoku', accion: elegirNivel }]);
-    }, 300);
+      J.dialogo('¡Lo resolviste! 🎉', 'Terminaste el sudoku ' + nivel.toLowerCase() + '.', [{ texto: 'Otro sudoku', accion: nuevoSudoku }]);
+    }, 1400);
   }
 
-  function elegirNivel() {
-    sol = []; ini = []; act = []; sel = -1;
-    rejilla.style.display = 'none'; teclado.style.display = 'none';
-    J.$('titulo').innerHTML = 'Sudoku'; J.$('info').innerHTML = '';
-    J.$('niveles').style.display = 'block';
-  }
+  // casillas vacías por nivel (Normal = 47, como siempre)
+  var VACIAS = { facil: 38, normal: 47, dificil: 53 }, NOMBRE = { facil: 'Fácil', normal: 'Normal', dificil: 'Difícil' }, dif = 'normal';
   function mostrarJuego() {
-    J.$('niveles').style.display = 'none';
     rejilla.style.display = 'block'; teclado.style.display = 'block';
     maquetar();
+    // las casillas aparecen en ola desde la esquina
+    for (var i = 0; i < 81; i++) if (els[i]) J.animar(els[i], 'aparece', null, (fila(i) + col(i)) * 30);
   }
-
-  var bn = J.$('niveles').getElementsByTagName('button');
-  for (var k = 0; k < bn.length; k++) {
-    bn[k].onclick = function () {
-      var q = parseInt(this.getAttribute('data-q'), 10);
-      nivel = this.innerHTML.replace(/&[a-z]+;/g, function (m) { return m === '&aacute;' ? 'á' : m === '&iacute;' ? 'í' : m; });
-      J.$('niveles').style.display = 'none';
-      J.$('titulo').innerHTML = 'Preparando&hellip;';
-      setTimeout(function () { generar(q); sel = -1; mostrarJuego(); guardar(); }, 30);
-    };
+  function nuevoSudoku() {
+    sol = []; ini = []; act = []; sel = -1;
+    rejilla.style.display = 'none'; teclado.style.display = 'none';
+    nivel = NOMBRE[dif];
+    J.$('titulo').innerHTML = 'Preparando&hellip;'; J.$('info').innerHTML = '';
+    setTimeout(function () { generar(VACIAS[dif]); sel = -1; mostrarJuego(); guardar(); }, 30);
   }
 
   function toqueRejilla(t) {
@@ -254,9 +261,19 @@
   J.iniciarBarra(guardar);
   J.alRedimensionar(function () { if (sol.length) maquetar(); });
 
-  var g = J.cargar(CLAVE);
-  if (g && g.sol && g.sol.length === 81) { sol = g.sol; ini = g.ini; act = g.act; nivel = g.nivel || ''; mostrarJuego(); }
-  else elegirNivel();
+  var primera = true;
+  J.dificultad('sudoku', function (n) {
+    dif = n;
+    var g = primera ? J.cargar(CLAVE) : null;
+    primera = false;
+    // si lo guardado es de otro nivel (o se cambió el nivel), se empieza uno nuevo
+    if (g && g.sol && g.sol.length === 81 && g.nivel === NOMBRE[n]) { sol = g.sol; ini = g.ini; act = g.act; nivel = g.nivel; sel = -1; mostrarJuego(); }
+    else nuevoSudoku();
+  }, {
+    facil: '38 casillas vacías.',
+    normal: '47 casillas vacías.',
+    dificil: '53 casillas vacías.'
+  });
 })();
 </script>
 </body>

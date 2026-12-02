@@ -16,13 +16,18 @@
   .carta .num { position: absolute; left: 5px; top: 2px; font-size: 15px; font-weight: 800; color: #9b2c22; }
   .carta .dib { display: block; margin: 0 auto; pointer-events: none; }
   .carta .nom { position: absolute; left: 0; right: 0; bottom: 0; font-weight: 800; color: #3a2a1f; background: #f6ead2; border-top: 2px solid #3a2a1f; white-space: nowrap; overflow: hidden; }
-  .carta .frijol { position: absolute; pointer-events: none; -webkit-animation: pon 0.25s ease-out; animation: pon 0.25s ease-out; }
-  @-webkit-keyframes pon { 0% { -webkit-transform: scale(1.8); opacity: 0; } 100% { -webkit-transform: scale(1); opacity: 1; } }
-  @keyframes pon { 0% { transform: scale(1.8); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+  .carta .frijol { position: absolute; pointer-events: none; -webkit-animation: pon 0.45s ease-out; animation: pon 0.45s ease-out; }
+  /* el frijol cae desde arriba y rebota en la carta */
+  @-webkit-keyframes pon { 0% { -webkit-transform: translate3d(0,-50px,0) scale(1.4); opacity: 0; } 45% { -webkit-transform: translate3d(0,0,0) scale(0.88, 1.08); opacity: 1; } 65% { -webkit-transform: translate3d(0,-8px,0) scale(1.05, 0.95); } 100% { -webkit-transform: translate3d(0,0,0) scale(1); opacity: 1; } }
+  @keyframes pon { 0% { transform: translate3d(0,-50px,0) scale(1.4); opacity: 0; } 45% { transform: translate3d(0,0,0) scale(0.88, 1.08); opacity: 1; } 65% { transform: translate3d(0,-8px,0) scale(1.05, 0.95); } 100% { transform: translate3d(0,0,0) scale(1); opacity: 1; } }
   .carta.gana { background: #d7efc0; }
+  .carta.pista { background: #fff1c7; box-shadow: 0 0 0 4px #e3b23c; -webkit-animation: latido 1.1s ease-in-out infinite; animation: latido 1.1s ease-in-out infinite; }
+  @-webkit-keyframes latido { 0%, 100% { -webkit-transform: scale(1); } 50% { -webkit-transform: scale(1.05); } }
+  @keyframes latido { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.05); } }
   #canta { position: absolute; text-align: center; }
   #grande { position: relative; margin: 0 auto; }
-  #grande.nueva { -webkit-animation: entra 0.35s ease-out; animation: entra 0.35s ease-out; }
+  /* la carta cantada se voltea en 3D */
+  #grande.nueva { -webkit-animation: jVoltea2 0.45s cubic-bezier(0.2, 0.8, 0.3, 1.25); animation: jVoltea2 0.45s cubic-bezier(0.2, 0.8, 0.3, 1.25); }
   #verso { font-size: 22px; font-weight: 600; color: #fffaf0; line-height: 1.3; margin-top: 10px; min-height: 58px; }
   #salieron { margin-top: 8px; font-size: 0; }
   #salieron img { width: 52px; height: 52px; margin: 3px; background: #fffaf0; border-radius: 8px; border: 2px solid #3a2a1f; }
@@ -111,6 +116,13 @@
   var timer = null, pausado = false, jugando = false, espera = 7000, cartaW = 100, ganadas = 0;
   var g = J.cargar(CLAVE) || {};
   ganadas = g.ganadas || 0; espera = g.espera || 7000;
+  // pista: tu carta brilla cuando la cantan; lineas: cuántas líneas hay que llenar para ganar
+  var NIV = {
+    facil: { pista: true, lineas: 1 },
+    normal: { pista: false, lineas: 1 },
+    dificil: { pista: false, lineas: 2 }
+  };
+  var P = NIV.normal;
 
   // ---------- voz ----------
   var voz = null;
@@ -220,6 +232,8 @@
     gr.innerHTML = htmlCarta(k, gw, salidas.length);
     gr.className = 'carta'; gr.offsetWidth; gr.className = 'carta nueva';
     J.$('verso').innerHTML = CARTAS[k][2];
+    var mia = tabla.indexOf(k);
+    if (P.pista && mia >= 0) els[mia].className = 'carta pista';   // Fácil: tu carta brilla
     var s = '';
     for (var i = salidas.length - 2; i >= 0 && i >= salidas.length - 6; i--) s += '<img src="' + J.img(CARTAS[salidas[i]][0]) + '" alt="">';
     J.$('salieron').innerHTML = s;
@@ -230,28 +244,34 @@
   }
 
   function revisar() {
+    var llenas = [];
     for (var l = 0; l < LINEAS.length; l++) {
       var ok = true;
       for (var k = 0; k < 4; k++) if (!marcada[LINEAS[l][k]]) { ok = false; break; }
-      if (ok) return LINEAS[l];
+      if (ok) llenas = llenas.concat(LINEAS[l]);
     }
-    return null;
+    return llenas.length >= 4 * P.lineas ? llenas : null;
   }
 
   function tocar(i) {
     if (!jugando || marcada[i]) return;
-    if (salidas.indexOf(tabla[i]) < 0) { J.tono(220, 0.12); J.aviso('Esa todavía no sale'); return; }
+    if (salidas.indexOf(tabla[i]) < 0) { J.tono(220, 0.12); J.aviso('Esa todavía no sale'); J.animar(els[i], 'sacude'); return; }
     marcada[i] = true; ponerFrijol(i);
+    if (els[i].className === 'carta pista') els[i].className = 'carta';
     J.tono(700, 0.07, 'triangle');
     var linea = revisar();
     if (linea) {
       jugando = false; clearTimeout(timer);
-      for (var k = 0; k < 4; k++) els[linea[k]].className = 'carta gana';
+      for (var k = 0; k < linea.length; k++) {
+        els[linea[k]].className = 'carta gana';
+        J.animar(els[linea[k]], 'salto', null, 200 + (k % 4) * 110 + Math.floor(k / 4) * 440);
+      }
+      var pt = J.centro(tablaEl); J.chispas(pt.x - 100, pt.y, 10); J.chispas(pt.x + 100, pt.y, 10);
       ganadas++; J.guardar(CLAVE, { ganadas: ganadas, espera: espera });
       decir('¡Lotería!');
       setTimeout(function () {
         J.dialogo('¡Lotería! 🎉', 'Llenaste una línea con ' + salidas.length + ' cartas cantadas.', [{ texto: 'Otra tabla', accion: empezar }]);
-      }, 700);
+      }, 1100 + Math.floor(linea.length / 4) * 440);
     }
   }
 
@@ -260,6 +280,7 @@
     J.$('inicio').style.display = 'none';
     tablaEl.style.visibility = J.$('canta').style.visibility = 'visible';
     nuevaPartida();
+    J.escalonar(els, 'aparece', 45);   // las 16 cartas de la tabla aparecen una tras otra
     jugando = true; pausado = false; J.$('pausa').innerHTML = 'Pausa';
     decir('¡Corre y se va!');
     timer = setTimeout(cantar, 1500);
@@ -284,9 +305,18 @@
   J.iniciarBarra(function () { if (window.speechSynthesis) window.speechSynthesis.cancel(); });
   textoLento();
   J.$('info').innerHTML = 'Loterías: ' + ganadas;
-  tablaEl.style.visibility = J.$('canta').style.visibility = 'hidden';
-  nuevaPartida();
   J.alRedimensionar(maquetar);
+  J.dificultad('loteria', function (n) {
+    P = NIV[n]; clearTimeout(timer); jugando = false; pausado = false;
+    if (window.speechSynthesis) window.speechSynthesis.cancel();
+    J.$('inicio').style.display = 'block';
+    tablaEl.style.visibility = J.$('canta').style.visibility = 'hidden';
+    nuevaPartida();
+  }, {
+    facil: 'Tu carta brilla cuando la cantan.',
+    normal: 'Gana con una línea.',
+    dificil: 'Hay que llenar dos líneas.'
+  });
 })();
 </script>
 </body>

@@ -20,9 +20,6 @@
   #modos { position: absolute; left: 0; right: 0; text-align: center; }
   #modos .btn { margin: 0 8px; font-size: 24px; padding: 14px 26px; }
   #modos .btn.act { background: #d9822b; color: #fff; }
-  #niveles { position: absolute; left: 0; right: 0; top: 150px; text-align: center; display: none; }
-  #niveles h2 { font-size: 32px; margin-bottom: 24px; }
-  #niveles .btn { display: block; width: 360px; margin: 0 auto 18px auto; font-size: 26px; padding: 20px; }
 </style>
 </head>
 <body>
@@ -34,12 +31,6 @@
 </div>
 <div id="tab"></div>
 <div id="modos"><button class="btn act" id="mAbrir">Abrir casillas</button><button class="btn claro" id="mBandera"><img src="img/bandera.png" alt=""> Poner bandera</button></div>
-<div id="niveles">
-  <h2>Elige el tama&ntilde;o</h2>
-  <button class="btn" data-n="8" data-m="8">Chico (8 minas)</button>
-  <button class="btn" data-n="10" data-m="14">Mediano (14 minas)</button>
-  <button class="btn" data-n="12" data-m="22">Grande (22 minas)</button>
-</div>
 <div id="aviso"></div>
 <div id="capa"><div id="caja"><h2 id="ctitulo"></h2><p id="ctexto"></p><div id="cbotones"></div></div></div>
 <script src="comun.js"></script>
@@ -84,10 +75,10 @@
       mina.push(false); abierta.push(false); bandera.push(false);
       var d = document.createElement('div'); d.className = 'c'; d.pos = i; tab.appendChild(d); els.push(d);
     }
-    J.$('niveles').style.display = 'none';
     tab.style.display = 'block'; J.$('modos').style.display = 'block';
     ponerModo(false);
     maquetar(); pintar();
+    J.animar(tab, 'entra');
   }
   function sembrar(evitar) {
     var prohibidas = vecinos(evitar).concat([evitar]), puestas = 0;
@@ -97,16 +88,26 @@
       mina[k] = true; puestas++;
     }
   }
-  function pintar() {
+  // origen: casilla que se tocó; las que se acaban de abrir aparecen en ola desde ahí
+  var antes = [], antesB = [];
+  function pintar(origen) {
     var nb = 0;
     for (var i = 0; i < els.length; i++) {
       var e = els[i];
       if (bandera[i]) nb++;
       if (abierta[i]) {
-        if (mina[i]) { e.className = 'c ab boom'; e.innerHTML = J.dibujo('bomba'); }
-        else { var n = cuantas(i); e.className = 'c ab n' + n; e.innerHTML = n || ''; }
-      } else { e.className = 'c'; e.innerHTML = bandera[i] ? J.dibujo('bandera') : ''; }
+        if (mina[i]) { e.className = 'c ab boom' + J.anim(e); e.innerHTML = J.dibujo('bomba'); }
+        else { var n = cuantas(i); e.className = 'c ab n' + n + J.anim(e); e.innerHTML = n || ''; }
+        if (!antes[i] && origen !== undefined) {
+          var dist = Math.max(Math.abs(Math.floor(i / N) - Math.floor(origen / N)), Math.abs(i % N - origen % N));
+          J.animar(e, mina[i] && i !== origen ? 'aparece' : (mina[i] ? 'sacude' : 'aparece'), null, Math.min(dist, 12) * 40);
+        }
+      } else {
+        e.className = 'c' + J.anim(e); e.innerHTML = bandera[i] ? J.dibujo('bandera') : '';
+        if (bandera[i] && !antesB[i]) J.animar(e.firstChild, 'rebote');   // la bandera se clava con un rebote
+      }
     }
+    antes = abierta.slice(); antesB = bandera.slice();
     J.$('info').innerHTML = 'Minas: ' + MINAS + ' &nbsp; Banderas: ' + nb;
   }
   function abrir(i) {
@@ -123,7 +124,11 @@
     fin = true; J.fanfarria();
     for (i = 0; i < N * N; i++) if (mina[i]) bandera[i] = true;
     pintar();
-    setTimeout(function () { J.dialogo('¡Lo lograste! 🎉', 'Encontraste todas las minas.', [{ texto: 'Otra vez', accion: elegir }]); }, 500);
+    // todas las banderas brincan en ola y salen chispas del tablero
+    var k = 0;
+    for (i = 0; i < N * N; i++) if (mina[i]) J.animar(els[i], 'salto', null, 200 + (k++) * 60);
+    var pc = J.centro(tab); J.chispas(pc.x, pc.y, 12);
+    setTimeout(function () { J.dialogo('¡Lo lograste! 🎉', 'Encontraste todas las minas.', [{ texto: 'Otra vez', accion: otra }]); }, 500);
   }
   function tocar(i) {
     if (fin) return;
@@ -137,31 +142,33 @@
     if (mina[i]) {
       fin = true;
       for (var k = 0; k < N * N; k++) if (mina[k]) abierta[k] = true;
-      pintar(); J.triste();
-      setTimeout(function () { J.dialogo('¡Bum! 💥', 'Era una mina. ¿Otra vez?', [{ texto: 'Otra vez', accion: elegir }]); }, 900);
+      pintar(i); J.triste(); J.animar(tab, 'sacude');
+      setTimeout(function () { J.dialogo('¡Bum! 💥', 'Era una mina. ¿Otra vez?', [{ texto: 'Otra vez', accion: otra }]); }, 900);
       return;
     }
-    abrir(i); J.tono(520, 0.05, 'triangle'); pintar(); revisar();
+    abrir(i); J.tono(520, 0.05, 'triangle'); pintar(i); revisar();
   }
   function ponerModo(b) {
     modoBandera = b;
     J.$('mAbrir').className = 'btn ' + (b ? 'claro' : 'act');
     J.$('mBandera').className = 'btn ' + (b ? 'act' : 'claro');
   }
-  function elegir() {
-    tab.style.display = 'none'; J.$('modos').style.display = 'none';
-    J.$('niveles').style.display = 'block'; J.$('info').innerHTML = '';
-  }
+  // tamaño del tablero y minas por nivel (Normal = el mediano)
+  var NIV = { facil: [8, 8], normal: [10, 14], dificil: [12, 22] }, dif = 'normal';
+  function otra() { empezar(NIV[dif][0], NIV[dif][1]); }
 
   J.toque(tab, function (x, y, obj) { var e = J.subir(obj, 'pos', tab); if (e) tocar(e.pos); });
   J.$('mAbrir').onclick = function () { ponerModo(false); };
   J.$('mBandera').onclick = function () { ponerModo(true); };
-  var bs = J.$('niveles').getElementsByTagName('button');
-  for (var k = 0; k < bs.length; k++) bs[k].onclick = function () { empezar(+this.getAttribute('data-n'), +this.getAttribute('data-m')); };
 
   J.iniciarBarra();
   J.alRedimensionar(maquetar);
-  elegir();
+  tab.style.display = 'none'; J.$('modos').style.display = 'none';
+  J.dificultad('buscaminas', function (n) { dif = n; otra(); }, {
+    facil: 'Tablero chico de 8 por 8 con 8 minas.',
+    normal: 'Tablero de 10 por 10 con 14 minas.',
+    dificil: 'Tablero de 12 por 12 con 22 minas.'
+  });
 })();
 </script>
 </body>

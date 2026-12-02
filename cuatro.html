@@ -14,9 +14,11 @@
   .hueco { position: absolute; border-radius: 50%; background: #f4ecdd; }
   .ficha { position: absolute; left: 0; top: 0; border-radius: 50%;
     -webkit-transition: -webkit-transform 0.35s cubic-bezier(.5,0,1,1); transition: transform 0.35s cubic-bezier(.5,0,1,1); }
-  .ficha.r { background: #d0453a; box-shadow: inset 0 -6px 0 rgba(0,0,0,0.18); }
-  .ficha.a { background: #f2c230; box-shadow: inset 0 -6px 0 rgba(0,0,0,0.15); }
-  .ficha.gana { box-shadow: 0 0 0 6px #fff inset; }
+  /* la ficha de afuera se acomoda con transform; la de adentro (i) es la que rebota */
+  .ficha i { display: block; width: 100%; height: 100%; border-radius: 50%; }
+  .ficha.r i { background: #d0453a; box-shadow: inset 0 -6px 0 rgba(0,0,0,0.18); }
+  .ficha.a i { background: #f2c230; box-shadow: inset 0 -6px 0 rgba(0,0,0,0.15); }
+  .ficha.gana i { box-shadow: 0 0 0 6px #fff inset; }
   #marcador { position: absolute; left: 0; right: 0; bottom: 14px; text-align: center; font-size: 24px; }
 </style>
 </head>
@@ -38,6 +40,13 @@
   var C = 7, F = 6, CLAVE = 'abuela-cuatro-v1';
   var tab = J.$('tab'), t = [], fichas = [], celda = 60, ocupado = false, fin = false, empieza = 2;
   var cuenta = J.cargar(CLAVE) || { tu: 0, compu: 0 };
+  // simple: qué tan seguido juega sin pensar (una columna al azar o a 1 jugada); prof: qué tan hondo piensa
+  var NIV = {
+    facil: { simple: 0.5, prof: 2 },
+    normal: { simple: 0.25, prof: 4 },
+    dificil: { simple: 0, prof: 5 }
+  };
+  var P = NIV.normal, ronda = 0;
 
   function maquetar() {
     var W = J.ancho(), H = J.alto();
@@ -108,7 +117,7 @@
     return mejor;
   }
   function elegir() {
-    var prof = Math.random() < 0.25 ? 1 : 4;   // a veces juega más simple
+    var simple = Math.random() < P.simple, prof = simple ? 1 : P.prof;   // a veces juega más simple
     var mejor = -1e9, ops = [];
     for (var k = 0; k < C; k++) {
       var c = ORDEN[k], f = fila(t, c);
@@ -117,6 +126,10 @@
       var v = linea(t, f, c) ? 1e6 : minimax(t, prof - 1, -1e9, 1e9, 1);
       t[f][c] = 0;
       if (v > mejor) { mejor = v; ops = [c]; } else if (v === mejor) ops.push(c);
+    }
+    if (simple && P.prof < 4 && Math.random() < 0.5) {   // en Fácil, a veces tira donde caiga
+      ops = [];
+      for (var j = 0; j < C; j++) if (fila(t, j) >= 0) ops.push(j);
     }
     return J.uno(ops);
   }
@@ -127,13 +140,17 @@
     t[f][c] = quien;
     var el = document.createElement('div');
     el.className = 'ficha ' + (quien === 1 ? 'r' : 'a');
+    el.innerHTML = '<i></i>';
     tab.appendChild(el);
     colocar(el, -1, c, true);
     el.offsetWidth;
     colocar(el, f, c);
+    J.animar(el.firstChild, 'rebote', null, 330);   // al tocar fondo se aplasta tantito
     fichas.push({ el: el, f: f, c: c });
     ocupado = true;
+    var r = ronda;
     setTimeout(function () {
+      if (r !== ronda) return;
       J.tono(quien === 1 ? 300 : 240, 0.08, 'triangle');
       var g = linea(t, f, c);
       if (g) { terminar(g, quien); return; }
@@ -148,23 +165,42 @@
   function fichaEn(f, c) { for (var i = 0; i < fichas.length; i++) if (fichas[i].f === f && fichas[i].c === c) return fichas[i].el; return null; }
   function terminar(g, quien) {
     fin = true; ocupado = true;
-    if (g) for (var i = 0; i < g.length; i++) fichaEn(g[i][0], g[i][1]).className += ' gana';
+    if (g) for (var i = 0; i < g.length; i++) {
+      var fg = fichaEn(g[i][0], g[i][1]);
+      fg.className += ' gana';
+      celebrar(fg.firstChild, i, quien === 1);
+    }
     var tit;
     if (quien === 1) { cuenta.tu++; tit = '¡Ganaste! 🎉'; J.fanfarria(); }
     else if (quien === 2) { cuenta.compu++; tit = 'Ganó la compu'; J.triste(); }
     else tit = 'Empate';
     J.guardar(CLAVE, cuenta); marcador();
-    setTimeout(function () { J.dialogo(tit, '', [{ texto: 'Otra vez', accion: nueva }]); }, 900);
+    var r = ronda;
+    setTimeout(function () { if (r === ronda) J.dialogo(tit, '', [{ texto: 'Otra vez', accion: nueva }]); }, 900);
+  }
+  // las cuatro fichas ganadoras brincan una tras otra y se quedan latiendo
+  function celebrar(disco, i, tuya) {
+    var r = ronda;
+    setTimeout(function () {
+      if (r !== ronda) return;
+      if (tuya) { var p = J.centro(disco); J.chispas(p.x, p.y, 8); }
+      J.animar(disco, 'salto', function () { if (r === ronda) J.animar(disco, 'latido'); });
+    }, 120 * i);
   }
   function marcador() { J.$('marcador').innerHTML = 'T&uacute;: <b>' + cuenta.tu + '</b> &nbsp;&nbsp; Compu: <b>' + cuenta.compu + '</b>'; }
   function turnoCompu() {
     J.$('info').innerHTML = 'Piensa la compu&hellip;';
-    setTimeout(function () { soltar(elegir(), 2, function () { J.$('info').innerHTML = 'Te toca: toca una columna'; }); }, 350);
+    var r = ronda;
+    setTimeout(function () { if (r !== ronda) return; soltar(elegir(), 2, function () { J.$('info').innerHTML = 'Te toca: toca una columna'; }); }, 350);
   }
 
   function nueva() {
-    for (var i = 0; i < fichas.length; i++) tab.removeChild(fichas[i].el);
-    fichas = []; t = [];
+    // las fichas viejas se encogen y se van; el tablero entra de nuevo
+    var viejas = fichas;
+    for (var i = 0; i < viejas.length; i++) J.animar(viejas[i].el.firstChild, 'encoge', null, i * 12);
+    setTimeout(function () { for (var k = 0; k < viejas.length; k++) if (viejas[k].el.parentNode) tab.removeChild(viejas[k].el); }, 400 + viejas.length * 12);
+    if (!viejas.length) J.animar(tab, 'entra');
+    fichas = []; t = []; ronda++;
     for (var f = 0; f < F; f++) { t.push([]); for (var c = 0; c < C; c++) t[f].push(0); }
     fin = false; ocupado = false;
     empieza = 3 - empieza;
@@ -182,7 +218,11 @@
   J.iniciarBarra();
   J.alRedimensionar(maquetar);
   maquetar();
-  nueva();
+  J.dificultad('cuatro', function (n) { P = NIV[n]; nueva(); }, {
+    facil: 'La compu se distrae seguido.',
+    normal: 'La compu piensa unas jugadas adelante.',
+    dificil: 'La compu piensa más hondo y no se distrae.'
+  });
 })();
 </script>
 </body>

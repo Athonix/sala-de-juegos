@@ -33,23 +33,33 @@
   var CLAVE = 'abuela-globos-v1';
   var COLORES = ['#e0533f', '#f0a830', '#f2d03b', '#5bb35a', '#3d8fd1', '#9a6ad1', '#e86fa8'];
   var lienzo = J.$('lienzo'), ctx = lienzo.getContext('2d'), W = 0, H = 0, R = 40;
-  var globos = [], chispas = [], total = (J.cargar(CLAVE) || {}).total || 0, ultimo = Date.now(), proximo = 0;
+  // vel: qué tan rápido suben; tam: qué tan grandes; ritmo: cada cuánto sale otro
+  var NIV = {
+    facil: { vel: 0.65, tam: 1.25, ritmo: 1.3 },
+    normal: { vel: 1, tam: 1, ritmo: 1 },
+    dificil: { vel: 1.55, tam: 0.78, ritmo: 0.7 }
+  };
+  var P = NIV.normal, andando = false;
+  var globos = [], chispas = [], aros = [], total = (J.cargar(CLAVE) || {}).total || 0, ultimo = Date.now(), proximo = 0;
 
   function maquetar() {
     W = J.ancho(); H = J.alto();
     lienzo.width = W; lienzo.height = H; lienzo.style.width = W + 'px'; lienzo.style.height = H + 'px';
-    R = Math.min(W, H) / 13;
+    R = Math.min(W, H) / 13 * P.tam;
   }
   function nuevo() {
     var r = R * (0.85 + Math.random() * 0.4);
     var esp = Math.random() < 0.08;
-    globos.push({ x: r + Math.random() * (W - 2 * r), y: H + r * 1.5, r: r, v: H / (7 + Math.random() * 4), col: esp ? '#ffd700' : J.uno(COLORES), fase: Math.random() * 6, esp: esp });
+    globos.push({ x: r + Math.random() * (W - 2 * r), y: H + r * 1.5, r: r, v: H / (7 + Math.random() * 4) * P.vel, col: esp ? '#ffd700' : J.uno(COLORES), fase: Math.random() * 6, esp: esp });
   }
   function info() { J.$('info').innerHTML = 'Globos reventados: ' + total; }
 
   var ESTRELLA = new Image(); ESTRELLA.src = J.img('estrella');
   function dibujarGlobo(g) {
     var x = g.x + Math.sin(g.fase) * g.r * 0.25;
+    // al salir se infla con un rebotito (escala de 0.3 a 1 en ~0.35 s)
+    var k = g.nace < 0.35 ? 0.3 + 0.7 * (1 - Math.pow(1 - g.nace / 0.35, 3)) + Math.sin(g.nace / 0.35 * Math.PI) * 0.12 : 1;
+    if (k !== 1) { ctx.save(); ctx.translate(x, g.y); ctx.scale(k, k); ctx.translate(-x, -g.y); }
     ctx.strokeStyle = 'rgba(80,60,40,0.6)'; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.moveTo(x, g.y + g.r * 1.15);
     ctx.quadraticCurveTo(x - g.r * 0.3, g.y + g.r * 1.8, x, g.y + g.r * 2.4); ctx.stroke();
@@ -59,16 +69,17 @@
     ctx.fillStyle = 'rgba(255,255,255,0.45)';
     ctx.beginPath(); ctx.arc(x - g.r * 0.32, g.y - g.r * 0.38, g.r * 0.2, 0, Math.PI * 2); ctx.fill();
     if (g.esp && ESTRELLA.complete) { var t = Math.round(g.r * 1.1); ctx.drawImage(ESTRELLA, x - t / 2, g.y - t / 2, t, t); }
+    if (k !== 1) ctx.restore();
     g.xv = x;
   }
   function ciclo() {
     var ahora = Date.now(), dt = Math.min(0.05, (ahora - ultimo) / 1000); ultimo = ahora;
     proximo -= dt;
-    if (proximo <= 0 && globos.length < 9) { nuevo(); proximo = 0.6 + Math.random() * 0.8; }
+    if (proximo <= 0 && globos.length < 9) { nuevo(); proximo = (0.6 + Math.random() * 0.8) * P.ritmo; }
     ctx.clearRect(0, 0, W, H);
     for (var i = globos.length - 1; i >= 0; i--) {
       var g = globos[i];
-      g.y -= g.v * dt; g.fase += dt * 1.5;
+      g.y -= g.v * dt; g.fase += dt * 1.5; g.nace = (g.nace || 0) + dt;
       if (g.y < -g.r * 3) { globos.splice(i, 1); continue; }
       dibujarGlobo(g);
     }
@@ -78,6 +89,15 @@
       if (c.vida <= 0) { chispas.splice(i, 1); continue; }
       ctx.globalAlpha = Math.max(0, c.vida * 2); ctx.fillStyle = c.col;
       ctx.fillRect(c.x - 4, c.y - 4, 8, 8);
+    }
+    // aros que se abren donde reventó un globo
+    ctx.lineWidth = 5;
+    for (i = aros.length - 1; i >= 0; i--) {
+      var a = aros[i];
+      a.t += dt;
+      if (a.t > 0.35) { aros.splice(i, 1); continue; }
+      ctx.globalAlpha = 1 - a.t / 0.35; ctx.strokeStyle = a.col;
+      ctx.beginPath(); ctx.arc(a.x, a.y, a.r * (0.6 + a.t * 3), 0, Math.PI * 2); ctx.stroke();
     }
     ctx.globalAlpha = 1;
     (window.requestAnimationFrame || window.webkitRequestAnimationFrame)(ciclo);
@@ -91,6 +111,9 @@
         total += n; info(); J.guardar(CLAVE, { total: total });
         J.tono(g.esp ? 990 : 500 + Math.random() * 300, 0.09, 'square');
         if (g.esp) J.aviso('¡Estrella! +5');
+        aros.push({ x: g.xv || g.x, y: g.y, r: g.r, col: g.col, t: 0 });
+        var rl = lienzo.getBoundingClientRect();
+        J.puntos(g.esp ? '+5' : '+1', rl.left + (g.xv || g.x), rl.top + g.y - g.r, g.esp ? '#d99a2b' : g.col);
         for (var k = 0; k < 14; k++) { var a = Math.random() * 6.3, v = 150 + Math.random() * 250; chispas.push({ x: g.xv || g.x, y: g.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vida: 0.5, col: g.col }); }
         if (total % 50 === 0 && !g.esp) J.aviso('¡' + total + ' globos!');
         return;
@@ -103,7 +126,14 @@
   J.iniciarBarra();
   J.alRedimensionar(maquetar);
   maquetar(); info();
-  ciclo();
+  J.dificultad('globos', function (n) {
+    P = NIV[n]; globos = []; chispas = []; proximo = 0; maquetar();
+    if (!andando) { andando = true; ultimo = Date.now(); ciclo(); }
+  }, {
+    facil: 'Globos grandes que suben despacio.',
+    normal: 'Globos a buen paso.',
+    dificil: 'Globos chicos que suben rápido.'
+  });
 })();
 </script>
 </body>

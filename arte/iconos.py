@@ -163,6 +163,19 @@ for i in range(16):
     _rc += '<rect x="%s" y="%s" width="15" height="15" rx="4" fill="%s" stroke="%s" stroke-width="2.2"/>' % (x, y, cols[pat[i]], T)
 I['racimos'] = fondo(*MORADO) + _rc + '<path d="M50 18 L 82 18 L 82 51 L 66 51 L 66 34 L 50 34 Z" fill="none" stroke="#fff" stroke-width="3.5" stroke-linejoin="round"/>'
 
+# Parchís: tablero en cruz con las 4 casas de color y dos fichas
+_pc = ''
+for (x, y, c) in [(16, 16, '#e9775f'), (60, 16, '#7fb069'), (60, 60, '#f2c14e'), (16, 60, '#5b98da')]:
+    _pc += '<rect x="%s" y="%s" width="24" height="24" rx="3" fill="%s" stroke="%s" stroke-width="2.5"/>' % (x, y, c, T)
+    _pc += '<circle cx="%s" cy="%s" r="6" fill="#fffaf0" stroke="%s" stroke-width="2"/>' % (x + 12, y + 12, T)
+_pc += '<path d="M40 16 L 60 16 L 60 40 L 84 40 L 84 60 L 60 60 L 60 84 L 40 84 L 40 60 L 16 60 L 16 40 L 40 40 Z" fill="#fffaf0" stroke="%s" stroke-width="2.5"/>' % T
+_pc += '<path d="M40 40 L 60 60 M 60 40 L 40 60" stroke="%s" stroke-width="2"/>' % T
+_pc += '<path d="M40 40 L 50 50 L 40 60 Z" fill="#e9775f"/><path d="M40 40 L 50 50 L 60 40 Z" fill="#7fb069"/>' \
+       '<path d="M60 40 L 50 50 L 60 60 Z" fill="#f2c14e"/><path d="M40 60 L 50 50 L 60 60 Z" fill="#5b98da"/>'
+_pc += '<rect x="40" y="40" width="20" height="20" fill="none" stroke="%s" stroke-width="2.5"/>' % T
+I['parchis'] = fondo(*MORADO) + sombra(50, 90, 34) + _pc + \
+    '<circle cx="28" cy="50" r="7" fill="#e9775f" stroke="%s" stroke-width="2.5"/><circle cx="72" cy="50" r="7" fill="#5b98da" stroke="%s" stroke-width="2.5"/>' % (T, T)
+
 
 def svg(nombre, lado=180):
     return ('<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 100 100">%s</svg>'

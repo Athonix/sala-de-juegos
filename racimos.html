@@ -54,8 +54,15 @@
   var celdas = [];      // celdas[c][f] = {t, el}; f = 0 arriba
   var lado = 60, nivel = 1, puntos = 0, toques = 0, ocupado = false, record = 0, pistaT = null;
 
-  function meta() { return 300 + (nivel - 1) * 120; }
-  function maxToques() { return 18; }
+  // toques: cuántos toques hay; meta: qué tantos puntos pide; tipos: cuántas frutas distintas; pista: segundos antes de la pista
+  var NIV = {
+    facil: { toques: 24, meta: 0.85, tipos: 4, pista: 5 },
+    normal: { toques: 18, meta: 1, tipos: 5, pista: 9 },
+    dificil: { toques: 14, meta: 1.15, tipos: 5, pista: 15 }
+  };
+  var P = NIV.normal, CLAVE_N = CLAVE;   // Normal guarda donde siempre; los otros niveles aparte
+  function meta() { return Math.round((300 + (nivel - 1) * 120) * P.meta / 10) * 10; }
+  function maxToques() { return P.toques; }
 
   function nuevaPieza(t) {
     var el = document.createElement('div');
@@ -77,13 +84,16 @@
     for (var c = 0; c < C; c++) {
       celdas.push([]);
       for (var f = 0; f < F; f++) {
-        var t = tipos ? tipos[c * F + f] : J.azar(TIPOS.length);
+        var t = tipos ? tipos[c * F + f] : J.azar(P.tipos);
         var p = nuevaPieza(t);
         celdas[c].push(p);
         poner(p, c, f, true);
       }
     }
-    if (!hayJugada()) llenar();
+    if (!hayJugada()) { llenar(); return; }
+    // el tablero entra y las frutas aparecen columna por columna
+    J.animar(tab, 'entra');
+    for (c = 0; c < C; c++) for (f = 0; f < F; f++) J.animar(celdas[c][f].el.firstChild, 'aparece', null, 200 + c * 45 + f * 15);
   }
 
   function grupo(c0, f0) {
@@ -128,7 +138,7 @@
       var g = mejorGrupo();
       if (!g) return;
       for (var i = 0; i < g.length; i++) celdas[g[i][0]][g[i][1]].el.className += ' pista';
-    }, 9000);
+    }, P.pista * 1000);
   }
 
   function flotante(txt, x, y) {
@@ -144,7 +154,7 @@
   function tocar(c, f) {
     if (ocupado) return;
     var g = grupo(c, f);
-    if (g.length < 2) { J.tono(200, 0.1); J.aviso('Busca 2 o más iguales juntas'); return; }
+    if (g.length < 2) { J.tono(200, 0.1); J.aviso('Busca 2 o más iguales juntas'); J.animar(celdas[c][f].el.firstChild, 'sacude'); return; }
     ocupado = true; quitarPista();
     var gana = g.length * (g.length - 1) * 5;
     puntos += gana; toques++;
@@ -156,6 +166,7 @@
     for (var i = 0; i < g.length; i++) {
       quitar[g[i][0] + ',' + g[i][1]] = true;
       celdas[g[i][0]][g[i][1]].el.className += ' fuera';
+      if (i % 2 === 0) { var pc = J.centro(celdas[g[i][0]][g[i][1]].el); J.chispas(pc.x, pc.y, 4); }
     }
     pintarInfo();
     setTimeout(function () {
@@ -169,14 +180,18 @@
         }
         var faltan = F - quedan.length, col = [];
         for (k = 0; k < faltan; k++) {
-          var n = nuevaPieza(J.azar(TIPOS.length));
+          var n = nuevaPieza(J.azar(P.tipos));
           poner(n, c2, k - faltan, true);   // empieza arriba, fuera del tablero
           col.push(n);
         }
         celdas[c2] = col.concat(quedan);
       }
       tab.offsetWidth;
-      for (c2 = 0; c2 < C; c2++) for (k = 0; k < F; k++) poner(celdas[c2][k], c2, k);
+      for (c2 = 0; c2 < C; c2++) for (k = 0; k < F; k++) {
+        var pk = celdas[c2][k], cae = pk.f !== k;
+        poner(pk, c2, k);
+        if (cae) J.animar(pk.el.firstChild, 'rebote', null, 250);   // al caer se aplasta tantito
+      }
       setTimeout(despues, 320);
     }, 200);
   }
@@ -210,9 +225,10 @@
   }
 
   function guardar() {
+    if (celdas.length < C) return;   // todavía no se elige el nivel
     var tipos = [];
     for (var c = 0; c < C; c++) for (var f = 0; f < F; f++) tipos.push(celdas[c][f].t);
-    J.guardar(CLAVE, { nivel: nivel, puntos: puntos, toques: toques, tipos: tipos, record: record });
+    J.guardar(CLAVE_N, { nivel: nivel, puntos: puntos, toques: toques, tipos: tipos, record: record });
   }
 
   function maquetar() {
@@ -239,14 +255,24 @@
   });
 
   J.iniciarBarra(guardar);
-  var g = J.cargar(CLAVE);
-  if (g && g.tipos && g.tipos.length === C * F) {
-    nivel = g.nivel || 1; puntos = g.puntos || 0; toques = g.toques || 0; record = g.record || 0;
-    if (toques >= maxToques()) { puntos = 0; toques = 0; }
-    llenar(g.tipos);
-  } else llenar();
   J.alRedimensionar(maquetar);
-  maquetar(); pintarInfo(); programarPista();
+  var primera = true;
+  J.dificultad('racimos', function (n) {
+    P = NIV[n]; CLAVE_N = n === 'normal' ? CLAVE : CLAVE + '-' + n;
+    var g = J.cargar(CLAVE_N) || {};
+    nivel = g.nivel || 1; record = g.record || 0; puntos = 0; toques = 0;
+    if (primera && g.tipos && g.tipos.length === C * F) {
+      puntos = g.puntos || 0; toques = g.toques || 0;
+      if (toques >= maxToques()) { puntos = 0; toques = 0; }
+      llenar(g.tipos);
+    } else llenar();   // al cambiar de nivel, tablero nuevo (se queda en su nivel)
+    primera = false;
+    maquetar(); pintarInfo(); guardar(); programarPista();
+  }, {
+    facil: '24 toques, 4 frutas y pistas rápidas.',
+    normal: '18 toques y 5 frutas.',
+    dificil: 'Solo 14 toques y piden más puntos.'
+  });
 })();
 </script>
 </body>

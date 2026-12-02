@@ -11,8 +11,8 @@
 <link rel="stylesheet" href="comun.css">
 <style>
   #zona { position: absolute; }
-  .b { position: absolute; border-radius: 30px; opacity: 0.55; text-align: center; -webkit-transition: opacity 0.12s; transition: opacity 0.12s; }
-  .b.luz { opacity: 1; box-shadow: 0 0 0 8px #fff inset; }
+  .b { position: absolute; border-radius: 30px; opacity: 0.55; text-align: center; -webkit-transition: opacity 0.12s, -webkit-transform 0.16s cubic-bezier(0.3, 1.6, 0.5, 1); transition: opacity 0.12s, transform 0.16s cubic-bezier(0.3, 1.6, 0.5, 1); }
+  .b.luz { opacity: 1; box-shadow: 0 0 0 8px #fff inset; -webkit-transform: scale(1.06); transform: scale(1.06); }
   .b0 { background: #3d9a4a; } .b1 { background: #d0453a; } .b2 { background: #e6b422; } .b3 { background: #2a6db0; }
   #centro { position: absolute; left: 0; right: 0; text-align: center; font-size: 28px; font-weight: 700; }
   #centro .btn { font-size: 28px; padding: 18px 40px; }
@@ -36,7 +36,16 @@
   var CLAVE = 'abuela-colores-v1';
   var NOTAS = [330, 392, 494, 262];
   var zona = J.$('zona'), bs = [], seq = [], paso = 0, escuchando = false, mostrando = false;
-  var record = (J.cargar(CLAVE) || {}).record || 0;
+  var datos = J.cargar(CLAVE) || {}, record = datos.record || 0;
+  // lento: qué tan despacio enseña los colores; otra: si te da una oportunidad más cuando te equivocas
+  var NIV = {
+    facil: { lento: 1.35, minimo: 520, otra: true },
+    normal: { lento: 1, minimo: 380, otra: false },
+    dificil: { lento: 0.75, minimo: 280, otra: false }
+  };
+  var dif = 'normal', P = NIV.normal, ronda = 0, segunda = false;
+  // el récord de Normal sigue en «record» (el de antes); los otros niveles tienen el suyo
+  function claveRecord() { return dif === 'normal' ? 'record' : 'record-' + dif; }
 
   for (var i = 0; i < 4; i++) { var d = document.createElement('div'); d.className = 'b b' + i; d.n = i; zona.appendChild(d); bs.push(d); }
 
@@ -53,15 +62,16 @@
   }
   function info() { J.$('info').innerHTML = 'Llevas: ' + (escuchando || mostrando ? seq.length - 1 : 0) + ' &nbsp; Récord: ' + record; }
   function prender(k, dur) {
-    bs[k].className = 'b b' + k + ' luz';
+    bs[k].className = 'b b' + k + ' luz';   // se prende y se infla tantito
     J.tono(NOTAS[k], dur / 1000 + 0.05, 'triangle');
     setTimeout(function () { bs[k].className = 'b b' + k; }, dur);
   }
   function mostrar() {
     mostrando = true; escuchando = false;
     J.$('centro').innerHTML = 'Mira con atención&hellip;';
-    var vel = Math.max(380, 700 - seq.length * 20), i = 0;
+    var vel = Math.max(P.minimo, (700 - seq.length * 20) * P.lento), i = 0, r = ronda;
     function sig() {
+      if (r !== ronda) return;
       if (i >= seq.length) {
         mostrando = false; escuchando = true; paso = 0;
         J.$('centro').innerHTML = 'Ahora t&uacute;: repite los colores';
@@ -73,7 +83,7 @@
     setTimeout(sig, 700);
   }
   function agregar() { seq.push(J.azar(4)); info(); mostrar(); }
-  function empezar() { seq = []; agregar(); }
+  function empezar() { seq = []; segunda = false; J.escalonar(bs, 'aparece', 90); agregar(); }
 
   J.toque(zona, function (x, y, obj) {
     var b = J.subir(obj, 'n', zona);
@@ -81,10 +91,18 @@
     prender(b.n, 250);
     if (b.n !== seq[paso]) {
       escuchando = false;
+      if (P.otra && !segunda) {   // Fácil: una oportunidad más con la misma secuencia
+        segunda = true; J.tono(220, 0.15);
+        J.$('centro').innerHTML = 'Casi&hellip; te la enseño otra vez';
+        setTimeout(mostrar, 900);
+        return;
+      }
       var hechos = seq.length - 1;
-      if (hechos > record) { record = hechos; J.guardar(CLAVE, { record: record }); }
+      if (hechos > record) { record = hechos; datos[claveRecord()] = record; J.guardar(CLAVE, datos); }
+      var r = ronda;
       setTimeout(function () {
-        J.triste();
+        if (r !== ronda) return;
+        J.triste(); J.animar(zona, 'sacude');
         J.dialogo('¡Ups!', 'Recordaste <b>' + hechos + '</b> colores seguidos.<br>Tu récord es ' + record + '.', [{ texto: 'Otra vez', accion: empezar }]);
         J.$('centro').innerHTML = '';
         info();
@@ -95,14 +113,29 @@
     if (paso === seq.length) {
       escuchando = false;
       J.$('centro').innerHTML = '¡Muy bien!';
-      setTimeout(agregar, 900);
+      J.animar(J.$('centro'), 'aparece');
+      segunda = false;
+      // los cuatro botones brincan en círculo
+      var orden = [0, 1, 3, 2];
+      for (var q = 0; q < 4; q++) J.animar(bs[orden[q]], 'salto', null, 250 + q * 80);
+      var r2 = ronda;
+      setTimeout(function () { if (r2 === ronda) agregar(); }, 900);
     }
   });
-  J.$('empezar').onclick = empezar;
-
   J.iniciarBarra();
   J.alRedimensionar(maquetar);
-  maquetar(); info();
+  maquetar();
+  J.dificultad('colores', function (n) {
+    ronda++; seq = []; escuchando = mostrando = false; segunda = false;
+    dif = n; P = NIV[n]; record = datos[claveRecord()] || 0;
+    J.$('centro').innerHTML = '<button class="btn" id="empezar">Empezar</button>';
+    J.$('empezar').onclick = empezar;
+    info();
+  }, {
+    facil: 'Despacio y con una oportunidad más.',
+    normal: 'Se acelera poco a poco.',
+    dificil: 'Los colores pasan rápido.'
+  });
 })();
 </script>
 </body>

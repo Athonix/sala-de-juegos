@@ -13,8 +13,9 @@
   #teclado { position: absolute; }
   .bl { position: absolute; background: #fffdf7; border: 2px solid #3b2f22; border-radius: 0 0 14px 14px; text-align: center; color: #7a6650; font-size: 20px; }
   .ng { position: absolute; background: #2b2622; border-radius: 0 0 10px 10px; z-index: 2; }
-  .bl.on { background: #f6dc9a; }
-  .ng.on { background: #6b5a48; }
+  .bl, .ng { -webkit-transform-origin: 50% 0; transform-origin: 50% 0; -webkit-transition: -webkit-transform 0.08s; transition: transform 0.08s; }
+  .bl.on { background: #f6dc9a; -webkit-transform: scale(0.97, 0.985); transform: scale(0.97, 0.985); }   /* la tecla se hunde */
+  .ng.on { background: #6b5a48; -webkit-transform: scale(0.95, 0.97); transform: scale(0.95, 0.97); }
   .bl.sig { background: #bfe3a6; }
   #canciones { position: absolute; left: 0; right: 0; top: 96px; text-align: center; }
   #canciones .btn { margin: 6px; }
@@ -84,15 +85,20 @@
     }
   }
   function pintar() {
-    for (var n in teclas) teclas[n].className = teclas[n].className.split(' ')[0];
+    for (var n in teclas) teclas[n].className = teclas[n].className.split(' ')[0] + J.anim(teclas[n]);
     if (cancion !== null) {
       var notas = CANCIONES[cancion].split(' ');
       teclas[notas[pos]].className += ' sig';
       J.$('letra').innerHTML = 'Toca la tecla verde (' + (pos + 1) + ' de ' + notas.length + ')';
     } else J.$('letra').innerHTML = '';
   }
+  var NOTA_COL = ['#d8573a', '#d99a2b', '#5f9a4a', '#2a6db0', '#9b7bc8', '#ec8fa8'];
+  function i0(t) { var k = 0; for (var nn in teclas) { if (teclas[nn] === t) return k; k++; } return 0; }
   function tocar(t) {
     J.tono(frec(t.nota), 0.6, 'triangle');
+    // una notita sale flotando de la tecla, de un color distinto según la nota
+    var r = t.getBoundingClientRect();
+    J.puntos(J.uno(['&#9834;', '&#9835;']), r.left + r.width / 2, r.top + 30, NOTA_COL[(t.idx || i0(t)) % NOTA_COL.length]);
     var cl = t.className.split(' ')[0];
     t.className = cl + ' on';
     setTimeout(function () { pintar(); }, 180);
@@ -102,7 +108,11 @@
         pos++;
         if (pos >= notas.length) {
           cancion = null; pos = 0;
-          setTimeout(function () { J.dialogo('¡Qué bonito! 🎶', 'Tocaste la canción completa.', [{ texto: 'Seguir', accion: pintar }]); }, 600);
+          // todas las teclas blancas brincan en ola de izquierda a derecha
+          var k = 0;
+          for (var nn in teclas) if (teclas[nn].className.indexOf('bl') === 0) J.animar(teclas[nn], 'salto', null, 150 + (k++) * 45);
+          var pt = J.centro(teclado); J.chispas(pt.x, pt.y - 60, 12);
+          setTimeout(function () { J.dialogo('¡Qué bonito! 🎶', 'Tocaste la canción completa.', [{ texto: 'Seguir', accion: pintar }]); }, 1300);
         }
       }
     }

@@ -71,6 +71,13 @@
   var elegido = null;
   var nivel = 1, puntos = 0, movs = 25, puntosMov = 0;
   var timerPista = null, pistaEls = [];
+  // movs: movimientos de más o de menos; meta: qué tantos puntos pide; pista: segundos antes de la pista; tipos: cuántas frutas distintas
+  var NIV = {
+    facil: { movs: 8, meta: 0.8, pista: 5, tipos: 5 },
+    normal: { movs: 0, meta: 1, pista: 8, tipos: 6 },
+    dificil: { movs: -5, meta: 1.2, pista: 14, tipos: 6 }
+  };
+  var P = NIV.normal, CLAVE_N = CLAVE;   // Normal guarda donde siempre; los otros niveles aparte
 
   function ponerOcupado(v) { ocupado = v; ocupadoDesde = v ? new Date().getTime() : 0; }
 
@@ -82,11 +89,12 @@
       for (var c = 0; c < N; c++) fila.push(grid[f] && grid[f][c] ? grid[f][c].t : 0);
       tipos.push(fila);
     }
-    J.guardar(CLAVE, { nivel: nivel, puntos: puntos, movs: movs, tipos: tipos });
+    if (!grid.length) return;   // todavía no se elige el nivel
+    J.guardar(CLAVE_N, { nivel: nivel, puntos: puntos, movs: movs, tipos: tipos });
   }
 
-  function metaDe(n) { return 400 + (n - 1) * 120; }
-  function movsDe(n) { return n < 4 ? 25 : 22; }
+  function metaDe(n) { return Math.round((400 + (n - 1) * 120) * P.meta / 10) * 10; }
+  function movsDe(n) { return (n < 4 ? 25 : 22) + P.movs; }
 
   // ---------- dibujo ----------
   function posicion(el, f, c, escala) {
@@ -152,7 +160,7 @@
   }
 
   // ---------- lógica ----------
-  function azar() { return Math.floor(Math.random() * FRUTAS.length); }
+  function azar() { return Math.floor(Math.random() * P.tipos); }
 
   // OJO: «vacío» es null, nunca -1 (el -1 cuenta como verdadero y causó el error de versiones viejas)
   function hayLineaEn(t, f, c) {
@@ -273,6 +281,7 @@
         if (marca[f][c]) {
           cuenta++; sf += f; sc += c;
           var el = grid[f][c].el;
+          if (cuenta === 1 || cuenta % 3 === 0) { var pc = J.centro(el); J.chispas(pc.x, pc.y, 5); }   // chispitas donde se juntaron
           el.style.opacity = '0';
           posicion(el, f, c, 1.4);
           grid[f][c] = null;
@@ -296,7 +305,7 @@
         var abajo = N - 1;
         for (f = N - 1; f >= 0; f--) {
           if (grid[f][c]) {
-            if (f !== abajo) { grid[abajo][c] = grid[f][c]; grid[f][c] = null; posicion(grid[abajo][c].el, abajo, c); }
+            if (f !== abajo) { grid[abajo][c] = grid[f][c]; grid[f][c] = null; posicion(grid[abajo][c].el, abajo, c); J.animar(grid[abajo][c].el.firstChild, 'rebote', null, 200); }
             abajo--;
           }
         }
@@ -314,7 +323,7 @@
       for (c = 0; c < N; c++) {
         for (f = 0; f < N; f++) {
           var e3 = grid[f][c].el;
-          if (e3.nueva) { e3.nueva = false; conAnimar(e3); posicion(e3, f, c); }
+          if (e3.nueva) { e3.nueva = false; conAnimar(e3); posicion(e3, f, c); J.animar(e3.firstChild, 'rebote', null, 200); }   // al caer se aplastan tantito
         }
       }
       setTimeout(function () { resolver(cadena + 1); }, 300);
@@ -337,6 +346,7 @@
         J.tono(220, 0.12);
         grid[a.f][a.c] = A; grid[b.f][b.c] = B;
         posicion(A.el, a.f, a.c); posicion(B.el, b.f, b.c);
+        J.animar(A.el.firstChild, 'sacude', null, 200); J.animar(B.el.firstChild, 'sacude', null, 200);
         setTimeout(function () { ponerOcupado(false); programarPista(); }, 240);
       }
     }, 240);
@@ -365,7 +375,7 @@
         el.className += ' pista';
         pistaEls.push(el);
       }
-    }, 8000);
+    }, P.pista * 1000);
   }
 
   // ---------- datos y fin ----------
@@ -385,7 +395,7 @@
       for (var i = 0; i < 3; i++) txt += '<img src="' + J.img('estrella') + '" style="width:54px;height:54px;margin:8px 3px 0 3px;' + (i < estrellas ? '' : 'opacity:.2') + '" alt="">';
       nivel++;
       puntos = 0; movs = movsDe(nivel);
-      J.guardar(CLAVE, { nivel: nivel });   // ya cuenta como nivel siguiente aunque se cierre
+      J.guardar(CLAVE_N, { nivel: nivel });   // ya cuenta como nivel siguiente aunque se cierre
       J.dialogo('&iexcl;Ganaste! 🎉', txt, [{ texto: 'Siguiente nivel', accion: empezarNivel }]);
       return true;
     }
@@ -398,12 +408,18 @@
     return false;
   }
 
+  // el tablero entra y las frutas aparecen fila por fila
+  function entrada() {
+    J.animar(tablero, 'entra');
+    for (var f = 0; f < N; f++) for (var c = 0; c < N; c++) if (grid[f][c]) J.animar(grid[f][c].el.firstChild, 'aparece', null, 200 + f * 50 + c * 12);
+  }
   function empezarNivel() {
     puntos = 0; puntosMov = 0;
     movs = movsDe(nivel);
     elegido = null;
     ponerTablero(tableroNuevo());
     pintarDatos();
+    entrada();
     ponerOcupado(false);
     guardar();
     programarPista();
@@ -479,7 +495,13 @@
 
   // ---------- arranque ----------
   maquetar();
-  var g = J.cargar(CLAVE);
+  var primera = true;
+  J.dificultad('frutas', function (n) {
+  P = NIV[n]; CLAVE_N = n === 'normal' ? CLAVE : CLAVE + '-' + n;
+  quitarPista(); elegido = null; nivel = 1;
+  var g = J.cargar(CLAVE_N);
+  if (!primera) g = g && typeof g.nivel === 'number' ? { nivel: g.nivel } : null;   // al cambiar de nivel, tablero nuevo (se queda en su nivel)
+  primera = false;
   function guardadoValido(g) {
     if (!g || !g.tipos || g.tipos.length !== N) return false;
     for (var f = 0; f < N; f++) {
@@ -497,6 +519,11 @@
     if (g && typeof g.nivel === 'number' && g.nivel >= 1 && g.nivel < 500) nivel = Math.floor(g.nivel);
     empezarNivel();
   }
+  }, {
+    facil: 'Más movimientos, menos puntos y pistas rápidas.',
+    normal: 'Como siempre: 25 movimientos.',
+    dificil: 'Menos movimientos, más puntos y casi sin pistas.'
+  });
   J.borrar('abuela-frutas-v1');
 })();
 </script>

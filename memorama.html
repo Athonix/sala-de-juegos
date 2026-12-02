@@ -44,11 +44,9 @@
 </div>
 <div id="mesa"></div>
 <div id="menu">
-  <h2>&iquest;Cu&aacute;ntas cartas?</h2>
+  <h2 id="cuantas">Memorama</h2>
   <div class="niveles">
-    <button class="btn" data-n="6">12 cartas (f&aacute;cil)</button>
-    <button class="btn" data-n="8">16 cartas (normal)</button>
-    <button class="btn" data-n="10">20 cartas (dif&iacute;cil)</button>
+    <button class="btn" id="jugar">Jugar</button>
   </div>
   <div id="fotosCaja">
     <h2>Mis fotos</h2>
@@ -134,6 +132,23 @@
     }
     maquetar();
     pintarDatos();
+    repartir();
+  }
+  // las cartas salen volando de un montón abajo al centro, una tras otra
+  function repartir() {
+    var r = mesa.getBoundingClientRect(), dx = window.innerWidth / 2 - r.left, dy = window.innerHeight + 40 - r.top;
+    for (var i = 0; i < els.length; i++) {
+      var el = els[i], x = parseInt(el.style.left, 10) + el.offsetWidth / 2, y = parseInt(el.style.top, 10) + el.offsetHeight / 2;
+      J.volarDesde(el, Math.round(dx - x), Math.round(dy - y), 60 + i * 45, 520, (i % 2 ? 1 : -1) * (10 + J.azar(20)));
+    }
+    bloqueado = true;
+    setTimeout(function () { bloqueado = false; }, 60 + els.length * 45 + 300);
+  }
+
+  // voltea la carta en 3D: a la mitad del giro cambia de dorso a cara (o al revés)
+  function voltear(i, aLaCara, retraso) {
+    var el = els[i];
+    J.voltear(el, function () { el.className = aLaCara ? 'carta vista' : 'carta'; }, retraso);
   }
 
   function pintarDatos() {
@@ -145,7 +160,7 @@
     if (bloqueado || i === undefined) return;
     var c = cartas[i];
     if (c.lista || abiertas.indexOf(i) >= 0) return;
-    els[i].className = 'carta vista';
+    voltear(i, true);
     J.tono(520, 0.08);
     abiertas.push(i);
     if (abiertas.length < 2) return;
@@ -156,24 +171,30 @@
       encontradas++;
       abiertas = [];
       setTimeout(function () {
-        els[a].className = 'carta vista lista'; els[b].className = 'carta vista lista';
+        // las dos brincan de gusto, echan chispas y sale «¡Pareja!»
+        J.animar(els[a], 'salto'); J.animar(els[b], 'salto', null, 90);
+        var pa = J.centro(els[a]), pb = J.centro(els[b]);
+        J.chispas(pa.x, pa.y, 8); J.chispas(pb.x, pb.y, 8);
+        J.puntos('&iexcl;Pareja!', (pa.x + pb.x) / 2, Math.min(pa.y, pb.y) - 30, '#3d5a36');
         J.tono(660, 0.15); setTimeout(function () { J.tono(880, 0.2); }, 110);
-      }, 350);
+        setTimeout(function () { els[a].className = 'carta vista lista'; els[b].className = 'carta vista lista'; }, 750);
+      }, 480);
       pintarDatos(); guardar();
       if (encontradas === pares) {
         J.borrar(CLAVE);
         setTimeout(function () {
           J.dialogo('¡Ganaste! 🎉', 'Encontraste todas las parejas en ' + intentos + ' intentos.',
             [{ texto: 'Jugar otra vez', accion: mostrarMenu }]);
-        }, 800);
+        }, 1300);
       }
     } else {
       bloqueado = true;
       pintarDatos(); guardar();
+      setTimeout(function () { J.animar(els[a], 'sacude'); J.animar(els[b], 'sacude'); }, 650);
       setTimeout(function () {
-        els[a].className = 'carta'; els[b].className = 'carta';
-        abiertas = []; bloqueado = false;
-      }, 1300);
+        voltear(a, false); voltear(b, false, 80);
+        setTimeout(function () { abiertas = []; bloqueado = false; }, 550);
+      }, 1350);
     }
   }
 
@@ -344,10 +365,9 @@
       { texto: 'No', claro: true }]);
   };
 
-  var botones = menu.querySelectorAll('.niveles button');
-  for (var k = 0; k < botones.length; k++) {
-    botones[k].onclick = function () { empezar(parseInt(this.getAttribute('data-n'), 10)); };
-  }
+  // parejas por nivel (Normal = 16 cartas, como siempre)
+  var PARES = { facil: 6, normal: 8, dificil: 10 }, dif = 'normal';
+  J.$('jugar').onclick = function () { empezar(PARES[dif]); };
 
   function cartaDe(t) { while (t && t !== mesa && t.indice === undefined) t = t.parentNode; return t && t.indice; }
   mesa.addEventListener('touchstart', function (e) { e.preventDefault(); tocar(cartaDe(e.target)); }, false);
@@ -358,13 +378,24 @@
   menu.addEventListener('touchmove', function (e) { e.stopPropagation(); }, false);
   J.alRedimensionar(maquetar);
 
-  var g = J.cargar(CLAVE);
-  if (g && g.cartas && g.cartas.length) {
-    cartas = g.cartas; pares = g.pares; intentos = g.intentos; encontradas = g.encontradas;
-    dibujar();
-  } else {
-    mostrarMenu();
-  }
+  var primera = true;
+  J.dificultad('memorama', function (n) {
+    dif = n;
+    J.$('cuantas').innerHTML = (PARES[n] * 2) + ' cartas';
+    var g = primera ? J.cargar(CLAVE) : null;
+    // si la partida guardada es de otro tamaño, se empieza de nuevo
+    if (g && g.cartas && g.cartas.length && g.pares === PARES[n]) {
+      cartas = g.cartas; pares = g.pares; intentos = g.intentos; encontradas = g.encontradas;
+      menu.style.display = 'none'; mesa.style.display = 'block';
+      dibujar();
+    } else if (primera) mostrarMenu();
+    else empezar(PARES[n]);
+    primera = false;
+  }, {
+    facil: '12 cartas (6 parejas).',
+    normal: '16 cartas (8 parejas).',
+    dificil: '20 cartas (10 parejas).'
+  });
 })();
 </script>
 </body>

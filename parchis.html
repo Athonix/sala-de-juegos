@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="es" manifest="tiendita.appcache">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Parch&iacute;s">
+<link rel="apple-touch-icon" href="iconos/parchis.png">
+<title>Parch&iacute;s</title>
+<link rel="stylesheet" href="comun.css">
+<style>
+  #cv { position: absolute; border-radius: 14px; box-shadow: 0 6px 0 rgba(0,0,0,0.15); }
+  #panel { position: absolute; text-align: center; }
+  #dado { display: inline-block; vertical-align: middle; cursor: pointer; }
+  #tirar { margin: 12px 8px; }
+  #tirar.apagado { background: #b7a88f; box-shadow: 0 5px 0 #8f826e; }
+  #msg { font-size: 23px; line-height: 1.3; margin: 8px 6px 12px 6px; min-height: 60px; font-weight: 600; }
+  #marcador { font-size: 20px; line-height: 1.7; color: #5a4636; margin-bottom: 12px; }
+  #marcador .pt { display: inline-block; width: 18px; height: 18px; border-radius: 50%; vertical-align: -2px; margin-right: 6px; border: 2px solid #3a2a1f; }
+  #panel .btn.chico { margin: 4px; }
+  .vert #pa, .vert #pb { display: inline-block; vertical-align: top; }
+  .vert #pa { width: 34%; }
+  .vert #pb { width: 62%; }
+  .vert #msg { min-height: 0; margin-top: 4px; font-size: 21px; }
+  .vert #marcador { font-size: 18px; line-height: 1.5; margin-bottom: 6px; }
+</style>
+</head>
+<body>
+<div id="barra">
+  <button id="volver" class="btn claro">&#8592; Inicio</button>
+  <button id="sonido" class="btn claro"></button>
+  <div id="titulo">Parch&iacute;s</div>
+  <div id="info">T&uacute; juegas con las rojas</div>
+</div>
+<canvas id="cv"></canvas>
+<div id="panel">
+  <div id="pa"><canvas id="dado"></canvas><br>
+  <button id="tirar" class="btn naranja">Tirar el dado</button></div>
+  <div id="pb"><div id="msg"></div>
+  <div id="marcador"></div>
+  <button id="nueva" class="btn claro chico">Nueva partida</button>
+  <button id="reglas" class="btn claro chico">Reglas</button></div>
+</div>
+<div id="aviso"></div>
+<div id="capa"><div id="caja"><h2 id="ctitulo"></h2><p id="ctexto"></p><div id="cbotones"></div></div></div>
+<script src="comun.js"></script>
+<script>
+(function () {
+  'use strict';
+  var CLAVE = 'abuela-parchis-v1';
+  // azar: cuánto se distrae la compu; listo: cuánto le importa comer, cuidarse y llegar
+  var NIV = {
+    facil: { azar: 70, listo: 0.5 },
+    normal: { azar: 5, listo: 1 },
+    dificil: { azar: 1, listo: 1.4 }
+  };
+  var P = NIV.normal, CLAVE_N = CLAVE;   // Normal guarda la partida donde siempre; los otros niveles aparte
+  function claveDe(n) { return n === 'normal' ? CLAVE : CLAVE + '-' + n; }
+  var COL = [
+    { nom: 'roja', fondo: '#c8553d', claro: '#f4d6cc', oscuro: '#8e3424' },
+    { nom: 'verde', fondo: '#5f9b4c', claro: '#d6e8cd', oscuro: '#3c6a2f' },
+    { nom: 'amarilla', fondo: '#e3b23c', claro: '#f8e8bd', oscuro: '#a37a17' },
+    { nom: 'azul', fondo: '#4b7bb5', claro: '#d0def0', oscuro: '#2f5482' }
+  ];
+  var SALIDA = [0, 13, 26, 39];
+  var SEGURO = { 0: 1, 8: 1, 13: 1, 21: 1, 26: 1, 34: 1, 39: 1, 47: 1 };
+  var META = 56;          // 0..50 camino, 51..55 pasillo de color, 56 meta
+
+  // Camino común de 52 casillas, como [fila, columna] en un tablero de 15x15.
+  var CAM = [];
+  function tramo(f0, c0, df, dc, n) { for (var i = 0; i < n; i++) CAM.push([f0 + df * i, c0 + dc * i]); }
+  tramo(6, 1, 0, 1, 5); tramo(5, 6, -1, 0, 6); tramo(0, 7, 0, 0, 1); tramo(0, 8, 1, 0, 6);
+  tramo(6, 9, 0, 1, 6); tramo(7, 14, 0, 0, 1); tramo(8, 14, 0, -1, 6); tramo(9, 8, 1, 0, 6);
+  tramo(14, 7, 0, 0, 1); tramo(14, 6, -1, 0, 6); tramo(8, 5, 0, -1, 6); tramo(7, 0, 0, 0, 1); tramo(6, 0, 0, 0, 1);
+  var PASILLO = [[], [], [], []];
+  for (var q = 0; q < 5; q++) {
+    PASILLO[0].push([7, 1 + q]); PASILLO[1].push([1 + q, 7]);
+    PASILLO[2].push([7, 13 - q]); PASILLO[3].push([13 - q, 7]);
+  }
+  var BASE = [[0, 0], [0, 9], [9, 9], [9, 0]];             // esquina [fila, col] de cada casa
+  var METAXY = [[6.45, 7.5], [7.5, 6.45], [8.55, 7.5], [7.5, 8.55]];
+
+  var cv = J.$('cv'), ctx = cv.getContext('2d'), dcv = J.$('dado'), dctx = dcv.getContext('2d');
+  var lado = 600, u = 40, dpr = window.devicePixelRatio || 1, dlado = 120;
+  var est = null;            // { jug:[colores], f:[[4 fichas] x4], t:indice en jug }
+  var fase = 'nada';         // 'tirar', 'girando', 'elegir', 'moviendo', 'compu', 'fin'
+  var valor = 5, legales = [], parpadeo = true, timerParp = null;
+
+  /* ---------------- reglas ---------------- */
+  function absoluta(j, p) { return (SALIDA[j] + p) % 52; }
+  function movidas(j, v) {
+    var r = [], f = est.f[j], yaSalida = false;
+    for (var i = 0; i < 4; i++) {
+      var p = f[i];
+      if (p === META) continue;
+      if (p < 0) {
+        if (v === 5 && !yaSalida) { r.push({ i: i, desde: -1, hasta: 0 }); yaSalida = true; }
+      } else if (p + v <= META) r.push({ i: i, desde: p, hasta: p + v });
+    }
+    return r;
+  }
+  function enPeligro(j, a) {
+    if (SEGURO[a]) return false;
+    for (var k = 0; k < est.jug.length; k++) {
+      var o = est.jug[k];
+      if (o === j) continue;
+      for (var i = 0; i < 4; i++) {
+        var p = est.f[o][i];
+        if (p < 0 || p > 50) continue;
+        var d = (a - absoluta(o, p) + 52) % 52;
+        if (d >= 1 && d <= 6 && p + d <= 50) return true;
+      }
+    }
+    return false;
+  }
+  function comeria(j, m) {
+    if (m.hasta > 50) return false;
+    var a = absoluta(j, m.hasta);
+    if (SEGURO[a] && m.desde !== -1) return false;
+    for (var k = 0; k < est.jug.length; k++) {
+      var o = est.jug[k];
+      if (o === j) continue;
+      for (var i = 0; i < 4; i++) { var p = est.f[o][i]; if (p >= 0 && p <= 50 && absoluta(o, p) === a) return true; }
+    }
+    return false;
+  }
+  function elegirCompu(j, ops) {
+    var mejor = -1e9, el = ops[0];
+    for (var n = 0; n < ops.length; n++) {
+      var m = ops[n], s = 0, L = P.listo;
+      if (comeria(j, m)) s += 100;
+      if (m.hasta === META) s += 80;
+      if (m.desde === -1) s += 60;
+      if (m.hasta > 50 && m.desde <= 50) s += 20;
+      if (m.hasta <= 50) {
+        if (SEGURO[absoluta(j, m.hasta)]) s += 25 * L;
+        if (enPeligro(j, absoluta(j, m.hasta))) s -= 35 * L;
+      }
+      if (m.desde >= 0 && m.desde <= 50 && enPeligro(j, absoluta(j, m.desde))) s += 30 * L;
+      s = s * (L < 1 ? L : 1) + Math.random() * P.azar + m.hasta * 0.3;
+      if (s > mejor) { mejor = s; el = m; }
+    }
+    return el;
+  }
+
+  /* ---------------- dibujo ---------------- */
+  function rect(f, c, color) {
+    ctx.fillStyle = color; ctx.fillRect(c * u, f * u, u, u);
+    ctx.strokeStyle = '#cdb994'; ctx.lineWidth = 1; ctx.strokeRect(c * u + 0.5, f * u + 0.5, u - 1, u - 1);
+  }
+  function estrella(x, y, r, color) {
+    ctx.beginPath();
+    for (var i = 0; i < 10; i++) {
+      var ang = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * 0.45 : r;
+      if (i) ctx.lineTo(x + Math.cos(ang) * rr, y + Math.sin(ang) * rr); else ctx.moveTo(x + Math.cos(ang) * rr, y + Math.sin(ang) * rr);
+    }
+    ctx.closePath(); ctx.fillStyle = color; ctx.fill();
+  }
+  function tablero() {
+    var i, k;
+    ctx.fillStyle = '#fffaf0'; ctx.fillRect(0, 0, 15 * u, 15 * u);
+    for (k = 0; k < 4; k++) {          // casas
+      var bf = BASE[k][0], bc = BASE[k][1];
+      ctx.fillStyle = COL[k].fondo; ctx.fillRect(bc * u, bf * u, 6 * u, 6 * u);
+      ctx.fillStyle = '#fffaf0'; ctx.fillRect((bc + 0.8) * u, (bf + 0.8) * u, 4.4 * u, 4.4 * u);
+      for (i = 0; i < 4; i++) {
+        var p = puntoBase(k, i);
+        ctx.beginPath(); ctx.arc(p[0] * u, p[1] * u, u * 0.55, 0, Math.PI * 2);
+        ctx.fillStyle = COL[k].claro; ctx.fill();
+        ctx.lineWidth = 2; ctx.strokeStyle = COL[k].fondo; ctx.stroke();
+      }
+    }
+    for (i = 0; i < 52; i++) {
+      var color = '#fffaf0';
+      for (k = 0; k < 4; k++) if (i === SALIDA[k]) color = COL[k].fondo;
+      rect(CAM[i][0], CAM[i][1], color);
+      if (SEGURO[i]) estrella((CAM[i][1] + 0.5) * u, (CAM[i][0] + 0.5) * u, u * 0.36, i % 13 === 0 ? 'rgba(255,255,255,0.75)' : '#d9c493');
+    }
+    for (k = 0; k < 4; k++) for (i = 0; i < 5; i++) rect(PASILLO[k][i][0], PASILLO[k][i][1], COL[k].fondo);
+    // centro: cuatro triángulos
+    var cx = 7.5 * u, cy = 7.5 * u, a = 6 * u, b = 9 * u;
+    var tri = [[[a, a], [a, b]], [[a, a], [b, a]], [[b, a], [b, b]], [[a, b], [b, b]]];
+    for (k = 0; k < 4; k++) {
+      ctx.beginPath(); ctx.moveTo(tri[k][0][0], tri[k][0][1]); ctx.lineTo(tri[k][1][0], tri[k][1][1]); ctx.lineTo(cx, cy); ctx.closePath();
+      ctx.fillStyle = COL[k].fondo; ctx.fill(); ctx.strokeStyle = '#fffaf0'; ctx.lineWidth = 2; ctx.stroke();
+    }
+    ctx.strokeStyle = '#3a2a1f'; ctx.lineWidth = 4; ctx.strokeRect(2, 2, 15 * u - 4, 15 * u - 4);
+  }
+  function puntoBase(k, i) {
+    var bf = BASE[k][0], bc = BASE[k][1];
+    return [bc + 3 + (i % 2 ? 1.1 : -1.1), bf + 3 + (i < 2 ? -1.1 : 1.1)];
+  }
+  function centro(fc) { return [fc[1] + 0.5, fc[0] + 0.5]; }
+  function punto(j, p, i) {
+    if (p < 0) return puntoBase(j, i);
+    if (p <= 50) return centro(CAM[absoluta(j, p)]);
+    if (p < META) return centro(PASILLO[j][p - 51]);
+    return [METAXY[j][0] + (i % 2 ? 0.22 : -0.22) * (j % 2 ? 1 : 0.6), METAXY[j][1] + (i < 2 ? -0.22 : 0.22) * (j % 2 ? 0.6 : 1)];
+  }
+  function ficha(x, y, r, k, brillo) {
+    ctx.beginPath(); ctx.arc(x, y + r * 0.22, r, 0, Math.PI * 2); ctx.fillStyle = 'rgba(58,42,31,0.28)'; ctx.fill();
+    if (brillo) {
+      ctx.beginPath(); ctx.arc(x, y, r + u * 0.16, 0, Math.PI * 2);
+      ctx.lineWidth = u * 0.12; ctx.strokeStyle = parpadeo ? '#f2c230' : '#fff3c4'; ctx.stroke();
+    }
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fillStyle = COL[k].fondo; ctx.fill();
+    ctx.lineWidth = Math.max(2, u * 0.07); ctx.strokeStyle = COL[k].oscuro; ctx.stroke();
+    ctx.beginPath(); ctx.arc(x, y, r * 0.55, 0, Math.PI * 2); ctx.lineWidth = Math.max(1.5, u * 0.05); ctx.strokeStyle = 'rgba(255,255,255,0.45)'; ctx.stroke();
+    ctx.beginPath(); ctx.arc(x - r * 0.35, y - r * 0.38, r * 0.2, 0, Math.PI * 2); ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.fill();
+  }
+  function esLegal(j, i) {
+    if (fase !== 'elegir' || est.jug[est.t] !== j) return false;
+    for (var n = 0; n < legales.length; n++) if (legales[n].i === i) return true;
+    return false;
+  }
+  function posiciones() {     // dónde se dibuja cada ficha, con fichas juntas un poco separadas
+    var lista = [], grupos = {}, n, j, i;
+    for (n = 0; n < est.jug.length; n++) {
+      j = est.jug[n];
+      for (i = 0; i < 4; i++) {
+        var p = est.f[j][i], pt = punto(j, p, i);
+        var e = { j: j, i: i, x: pt[0], y: pt[1], r: p === META ? 0.28 : 0.36 };
+        lista.push(e);
+        if (p >= 0 && p < META) { var key = pt[0] + ',' + pt[1]; (grupos[key] = grupos[key] || []).push(e); }
+      }
+    }
+    for (var key2 in grupos) {
+      var g = grupos[key2];
+      if (g.length < 2) continue;
+      for (n = 0; n < g.length; n++) {
+        var ang = n * Math.PI * 2 / g.length + Math.PI / 4;
+        g[n].x += Math.cos(ang) * 0.2; g[n].y += Math.sin(ang) * 0.2; g[n].r = 0.27;
+      }
+    }
+    return lista;
+  }
+  function pintar() {
+    if (!est) return;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    tablero();
+    var l = posiciones();
+    for (var n = 0; n < l.length; n++) ficha(l[n].x * u, l[n].y * u, l[n].r * u, l[n].j, esLegal(l[n].j, l[n].i));
+    marcador();
+  }
+  function dado(v) {
+    var s = dlado;
+    dctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    dctx.clearRect(0, 0, s, s);
+    var j = est ? est.jug[est.t] : 0;
+    dctx.fillStyle = 'rgba(58,42,31,0.22)'; redondo(dctx, 6, 12, s - 12, s - 14, 22); dctx.fill();
+    dctx.fillStyle = '#fffaf0'; redondo(dctx, 6, 4, s - 12, s - 14, 22); dctx.fill();
+    dctx.lineWidth = 5; dctx.strokeStyle = COL[j].fondo; dctx.stroke();
+    var P = { 1: [[1, 1]], 2: [[0, 0], [2, 2]], 3: [[0, 0], [1, 1], [2, 2]], 4: [[0, 0], [2, 0], [0, 2], [2, 2]],
+      5: [[0, 0], [2, 0], [1, 1], [0, 2], [2, 2]], 6: [[0, 0], [2, 0], [0, 1], [2, 1], [0, 2], [2, 2]] }[v];
+    dctx.fillStyle = '#3a2a1f';
+    for (var i = 0; i < P.length; i++) {
+      dctx.beginPath(); dctx.arc(6 + (s - 12) * (0.25 + P[i][0] * 0.25), 4 + (s - 14) * (0.25 + P[i][1] * 0.25), s * 0.075, 0, Math.PI * 2); dctx.fill();
+    }
+  }
+  function redondo(c, x, y, w, h, r) {
+    c.beginPath(); c.moveTo(x + r, y); c.lineTo(x + w - r, y); c.arcTo(x + w, y, x + w, y + r, r);
+    c.lineTo(x + w, y + h - r); c.arcTo(x + w, y + h, x + w - r, y + h, r); c.lineTo(x + r, y + h);
+    c.arcTo(x, y + h, x, y + h - r, r); c.lineTo(x, y + r); c.arcTo(x, y, x + r, y, r); c.closePath();
+  }
+  function nombre(j) { return j === 0 ? 'T&uacute;' : 'La compu ' + COL[j].nom; }
+  function marcador() {
+    var h = '';
+    for (var n = 0; n < est.jug.length; n++) {
+      var j = est.jug[n], m = 0;
+      for (var i = 0; i < 4; i++) if (est.f[j][i] === META) m++;
+      h += '<span class="pt" style="background:' + COL[j].fondo + '"></span>' + (j === 0 ? 'T&uacute;' : 'Compu ' + COL[j].nom) + ': <b>' + m + '</b> de 4 en la meta<br>';
+    }
+    J.$('marcador').innerHTML = h;
+  }
+  function msg(t) { J.$('msg').innerHTML = t; }
+
+  /* ---------------- acomodo ---------------- */
+  function maquetar() {
+    var W = J.ancho(), H = J.alto(), horiz = W > H + 60, pan = J.$('panel');
+    lado = horiz ? Math.min(H - 104, W - 330) : Math.min(W - 24, H - 84 - 240);
+    lado = Math.max(300, Math.floor(lado / 15) * 15);
+    u = lado / 15;
+    cv.width = lado * dpr; cv.height = lado * dpr;
+    cv.style.width = cv.style.height = lado + 'px';
+    dlado = horiz ? 120 : 100;
+    dcv.width = dcv.height = dlado * dpr; dcv.style.width = dcv.style.height = dlado + 'px';
+    var x, y;
+    if (horiz) {
+      x = Math.floor((W - 310 - lado) / 2) + 6; y = 94 + Math.floor((H - 104 - lado) / 2);
+      pan.className = ''; pan.style.left = (x + lado + 14) + 'px'; pan.style.width = (W - x - lado - 22) + 'px'; pan.style.top = (y + 4) + 'px';
+    } else {
+      x = Math.floor((W - lado) / 2); y = 94;
+      pan.className = 'vert'; pan.style.left = '0px'; pan.style.width = W + 'px'; pan.style.top = (y + lado + 10) + 'px';
+    }
+    cv.style.left = x + 'px'; cv.style.top = y + 'px';
+    dado(valor); pintar();
+  }
+
+  /* ---------------- turnos ---------------- */
+  function boton(on) { J.$('tirar').className = 'btn naranja' + (on ? '' : ' apagado'); }
+  function turno() {
+    var j = est.jug[est.t];
+    legales = [];
+    dado(valor);
+    if (j === 0) {
+      fase = 'tirar'; boton(true);
+      J.$('info').innerHTML = 'Te toca';
+      msg('Toca el dado para tirar');
+      J.guardar(CLAVE_N, est);
+    } else {
+      fase = 'compu'; boton(false);
+      J.$('info').innerHTML = 'Turno de la compu ' + COL[j].nom;
+      msg('Tira la compu ' + COL[j].nom + '&hellip;');
+      setTimeout(tirar, 700);
+    }
+    pintar();
+  }
+  function tirar() {
+    if (fase !== 'tirar' && fase !== 'compu') return;
+    var compu = fase === 'compu';
+    fase = 'girando'; boton(false);
+    var vueltas = 0;
+    J.animar(dcv, 'gira');   // el dado da una vuelta mientras cambia de número
+    var t = setInterval(function () {
+      valor = 1 + J.azar(6); dado(valor); J.tono(300 + J.azar(400), 0.04, 'square');
+      if (++vueltas >= 8) { clearInterval(t); J.animar(dcv, 'rebote'); salio(compu); }
+    }, 70);
+  }
+  function salio(compu) {
+    var j = est.jug[est.t], v = valor;
+    legales = movidas(j, v);
+    if (!legales.length) {
+      if (!compu) {
+        var enCasa = 0;
+        for (var i = 0; i < 4; i++) if (est.f[j][i] < 0) enCasa++;
+        msg('Sacaste ' + v + '. ' + (enCasa && v !== 5 ? 'Necesitas un 5 para sacar ficha.' : 'No puedes mover.'));
+      } else msg('La compu ' + COL[j].nom + ' sac&oacute; ' + v + ' y no puede mover.');
+      setTimeout(function () { siguiente(v === 6); }, 1500);
+      return;
+    }
+    if (compu) {
+      msg('La compu ' + COL[j].nom + ' sac&oacute; ' + v);
+      setTimeout(function () { mover(j, elegirCompu(j, legales), v); }, 650);
+      return;
+    }
+    // si solo hay una opción (o todas son sacar ficha), se mueve sola
+    if (legales.length === 1) { msg('Sacaste ' + v); fase = 'moviendo'; setTimeout(function () { mover(j, legales[0], v); }, 500); return; }
+    fase = 'elegir';
+    msg('Sacaste <b>' + v + '</b>.<br>Toca la ficha que quieres mover.');
+    pintar();
+  }
+  function mover(j, m, v) {
+    fase = 'moviendo'; legales = [];
+    var p = m.desde;
+    function fin() {
+      var extra = v === 6, txt = '';
+      if (m.hasta <= 50) {
+        var a = absoluta(j, m.hasta);
+        if (!SEGURO[a] || m.desde === -1) {
+          for (var k = 0; k < est.jug.length; k++) {
+            var o = est.jug[k];
+            if (o === j) continue;
+            for (var i = 0; i < 4; i++) {
+              var po = est.f[o][i];
+              if (po >= 0 && po <= 50 && absoluta(o, po) === a) {
+                est.f[o][i] = -1; extra = true;
+                txt = j === 0 ? '¡Te comiste una ficha!' : (o === 0 ? '¡Te comieron una ficha!' : '¡Se comieron una ficha!');
+              }
+            }
+          }
+        }
+      }
+      if (txt) { J.aviso(txt); if (j === 0) J.fanfarria(); else if (txt.indexOf('Te comieron') === 0) J.triste(); }
+      if (txt || m.hasta === META) festejo(j, m.i, j === 0 ? (m.hasta === META ? '&iexcl;Meta!' : '&iexcl;&Ntilde;am!') : '');
+      if (m.hasta === META) {
+        extra = true; if (!txt) J.aviso(j === 0 ? '¡Ficha en la meta!' : 'Ficha a la meta');
+        J.tono(880, 0.2);
+        var todas = true;
+        for (var n = 0; n < 4; n++) if (est.f[j][n] !== META) todas = false;
+        if (todas) { pintar(); ganar(j); return; }
+      }
+      pintar();
+      setTimeout(function () { siguiente(extra); }, txt ? 1100 : 450);
+    }
+    if (p === -1) { est.f[j][m.i] = 0; J.tono(520, 0.12, 'triangle'); pintar(); setTimeout(fin, 350); return; }
+    var t = setInterval(function () {
+      p++; est.f[j][m.i] = p; J.tono(440 + (p % 8) * 40, 0.05, 'triangle'); pintar();
+      if (p >= m.hasta) { clearInterval(t); fin(); }
+    }, 170);
+  }
+  // chispas (y un letrero flotante) sobre la ficha que acaba de comer o de llegar a la meta
+  function festejo(j, i, texto) {
+    var l = posiciones(), r = cv.getBoundingClientRect();
+    for (var n = 0; n < l.length; n++) if (l[n].j === j && l[n].i === i) {
+      var x = r.left + l[n].x * u, y = r.top + l[n].y * u;
+      J.chispas(x, y, j === 0 ? 10 : 6);
+      if (texto) J.puntos(texto, x, y - 10, '#3d5a36');
+      return;
+    }
+  }
+  function siguiente(otraVez) {
+    var j = est.jug[est.t];
+    if (otraVez) {
+      if (j === 0) J.aviso('¡Tira otra vez!');
+    } else est.t = (est.t + 1) % est.jug.length;
+    turno();
+  }
+  function ganar(j) {
+    fase = 'fin'; boton(false); J.borrar(CLAVE_N);
+    if (j === 0) J.dialogo('¡Ganaste! 🎉', 'Metiste tus 4 fichas en la meta.', [{ texto: 'Otra partida', accion: preguntar }]);
+    else { J.triste(); J.dialogo('Gan&oacute; la compu ' + COL[j].nom, 'La pr&oacute;xima ser&aacute;.', [{ texto: 'Otra partida', accion: preguntar }]); }
+  }
+
+  /* ---------------- toques ---------------- */
+  function tocarDado() { if (fase === 'tirar') { J.$('tirar').className += ' apretado'; tirar(); } }
+  J.$('tirar').onclick = tocarDado;
+  J.toque(dcv, tocarDado);
+  J.toque(cv, function (x, y) {
+    if (fase === 'tirar') { J.aviso('Primero tira el dado'); return; }
+    if (fase !== 'elegir') return;
+    var r = cv.getBoundingClientRect(), cx = (x - r.left) / u, cy = (y - r.top) / u;
+    var l = posiciones(), mejor = null, dmin = 1e9;
+    for (var n = 0; n < l.length; n++) {
+      if (!esLegal(l[n].j, l[n].i)) continue;
+      var d = (l[n].x - cx) * (l[n].x - cx) + (l[n].y - cy) * (l[n].y - cy);
+      if (d < dmin) { dmin = d; mejor = l[n]; }
+    }
+    if (!mejor || dmin > 1.0) { J.aviso('Toca una ficha que brille'); return; }
+    for (n = 0; n < legales.length; n++) if (legales[n].i === mejor.i) { mover(0, legales[n], valor); return; }
+  });
+
+  function empezar(nCompus) {
+    var jug = nCompus === 1 ? [0, 2] : nCompus === 2 ? [0, 1, 2] : [0, 1, 2, 3];
+    est = { jug: jug, f: [[-1, -1, -1, -1], [-1, -1, -1, -1], [-1, -1, -1, -1], [-1, -1, -1, -1]], t: 0 };
+    valor = 5; turno();
+    J.animar(cv, 'entra');
+  }
+  function preguntar() {
+    fase = 'nada';
+    J.dialogo('Parch&iacute;s', '&iquest;Contra cu&aacute;ntas compus quieres jugar?<br>T&uacute; tienes las fichas rojas.', [
+      { texto: '1', accion: function () { empezar(1); } },
+      { texto: '2', accion: function () { empezar(2); } },
+      { texto: '3', accion: function () { empezar(3); } }
+    ]);
+  }
+  function reglas(alCerrar) {
+    J.dialogo('C&oacute;mo se juega', 'Saca un <b>5</b> para sacar una ficha de tu casa. Con <b>6</b> tiras otra vez. ' +
+      'Si caes donde hay otra ficha, te la comes y vuelve a su casa (en las estrellas no se come). ' +
+      'Gana quien mete primero sus 4 fichas al centro.', [{ texto: 'Entendido', accion: alCerrar }]);
+  }
+  J.$('reglas').onclick = function () {
+    var antes = fase; fase = 'nada';
+    reglas(function () { fase = antes; });
+  };
+  J.$('nueva').onclick = function () {
+    if (fase === 'moviendo' || fase === 'girando' || fase === 'compu') return;
+    var antes = fase; fase = 'nada';
+    J.dialogo('&iquest;Empezar otra?', 'Se pierde esta partida.', [
+      { texto: 'S&iacute;, otra', accion: function () { J.borrar(CLAVE_N); preguntar(); } },
+      { texto: 'No, seguir', claro: true, accion: function () { fase = antes; } }
+    ]);
+  };
+
+  setInterval(function () { if (fase === 'elegir') { parpadeo = !parpadeo; pintar(); } }, 450);
+
+  J.iniciarBarra();
+  J.alRedimensionar(maquetar);
+  est = { jug: [0, 2], f: [[-1, -1, -1, -1], [-1, -1, -1, -1], [-1, -1, -1, -1], [-1, -1, -1, -1]], t: 0 };
+  fase = 'nada';
+  maquetar();
+  var primera = true;
+  J.dificultad('parchis', function (n) {
+    if (!primera) {
+      // al cambiar de nivel se empieza de nuevo; se recarga para cortar las animaciones a medias
+      J.borrar(claveDe(n)); fase = 'nada'; window.location.reload(); return;
+    }
+    primera = false;
+    P = NIV[n]; CLAVE_N = claveDe(n);
+    var g = J.cargar(CLAVE_N);
+    if (g && g.jug && g.f && g.f.length === 4 && g.jug[g.t] === 0) { est = g; turno(); }
+    else preguntar();
+    maquetar();
+  }, {
+    facil: 'Las compus se distraen y casi no te comen.',
+    normal: 'Las compus comen cuando pueden.',
+    dificil: 'Las compus comen y cuidan mucho sus fichas.'
+  });
+})();
+</script>
+</body>
+</html>

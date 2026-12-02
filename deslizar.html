@@ -33,8 +33,8 @@
 <div id="abajo"><button class="btn claro" id="otro">Elegir otro</button></div>
 <div id="menu">
   <h2>Elige el rompecabezas</h2>
-  <div><button class="btn" data-n="3" data-f="0">3 &times; 3 con n&uacute;meros</button><button class="btn" data-n="4" data-f="0">4 &times; 4 con n&uacute;meros</button></div>
-  <div id="conFotos"><button class="btn" data-n="3" data-f="1">3 &times; 3 con una foto</button><button class="btn" data-n="4" data-f="1">4 &times; 4 con una foto</button></div>
+  <div><button class="btn" data-f="0">Con n&uacute;meros</button></div>
+  <div id="conFotos"><button class="btn" data-f="1">Con una foto</button></div>
   <p id="sinFotos">Para jugar con fotos de la familia, s&uacute;belas primero en el Memorama.</p>
 </div>
 <div id="aviso"></div>
@@ -44,6 +44,8 @@
 (function () {
   'use strict';
   var tab = J.$('tab'), N = 3, pos = [], els = [], hueco = 0, cel = 100, foto = null, movs = 0, jugando = false;
+  // n: tamaño; revolver: qué tanto se revuelve (movimientos por casilla)
+  var NIV = { facil: { n: 3, revolver: 3 }, normal: { n: 3, revolver: 30 }, dificil: { n: 4, revolver: 30 } }, NV = NIV.normal;
   var COLORES = ['#d9822b', '#3d7a36', '#2a5d8f', '#b0503f', '#7a5a9a', '#2f8a8a'];
 
   function maquetar() {
@@ -105,7 +107,7 @@
     pos.push(-1); hueco = N * N - 1;
     // revolver con movimientos válidos para que siempre tenga solución
     var ant = -1;
-    for (var m = 0; m < N * N * 30 || !revuelto(); m++) {
+    for (var m = 0; m < N * N * NV.revolver || !revuelto(); m++) {
       var f = Math.floor(hueco / N), c = hueco % N, ops = [];
       if (f > 0) ops.push(hueco - N); if (f < N - 1) ops.push(hueco + N);
       if (c > 0) ops.push(hueco - 1); if (c < N - 1) ops.push(hueco + 1);
@@ -115,6 +117,7 @@
     }
     J.$('menu').style.display = 'none'; tab.style.display = 'block'; J.$('abajo').style.display = 'block';
     info(); maquetar();
+    J.animar(tab, 'entra');
   }
   function info() { J.$('info').innerHTML = 'Movimientos: ' + movs; }
   function elegir() {
@@ -124,6 +127,7 @@
     J.$('conFotos').style.display = hay ? 'block' : 'none';
     J.$('sinFotos').style.display = hay ? 'none' : 'block';
     J.$('info').innerHTML = '';
+    J.escalonar(J.$('menu').getElementsByTagName('button'), 'sube', 70);
   }
 
   J.toque(tab, function (x, y) {
@@ -135,16 +139,27 @@
     movs++; info(); colocar(); J.tono(480, 0.04, 'triangle');
     if (!revuelto()) {
       jugando = false; J.fanfarria();
-      setTimeout(function () { J.dialogo('¡Armado! 🎉', 'Lo resolviste en ' + movs + ' movimientos.', [{ texto: 'Otro', accion: elegir }]); }, 400);
+      // el cuadro armado brinca y echa chispas por las esquinas
+      setTimeout(function () {
+        J.animar(tab, 'salto');
+        var rr = tab.getBoundingClientRect();
+        J.chispas(rr.left + 20, rr.top + 20, 8); J.chispas(rr.right - 20, rr.top + 20, 8);
+        J.chispas(rr.left + 20, rr.bottom - 20, 8); J.chispas(rr.right - 20, rr.bottom - 20, 8);
+      }, 200);
+      setTimeout(function () { J.dialogo('¡Armado! 🎉', 'Lo resolviste en ' + movs + ' movimientos.', [{ texto: 'Otro', accion: elegir }]); }, 1000);
     }
   });
   J.$('otro').onclick = elegir;
   var bs = J.$('menu').getElementsByTagName('button');
-  for (var k = 0; k < bs.length; k++) bs[k].onclick = function () { empezar(+this.getAttribute('data-n'), this.getAttribute('data-f') === '1'); };
+  for (var k = 0; k < bs.length; k++) bs[k].onclick = function () { empezar(NV.n, this.getAttribute('data-f') === '1'); };
 
   J.iniciarBarra();
   J.alRedimensionar(maquetar);
-  elegir();
+  J.dificultad('deslizar', function (n) { NV = NIV[n]; elegir(); }, {
+    facil: '3 por 3, poco revuelto.',
+    normal: '3 por 3.',
+    dificil: '4 por 4.'
+  });
 })();
 </script>
 </body>

@@ -12,7 +12,7 @@
 <style>
   #tab { position: absolute; background: #2f6b3a; border-radius: 16px; border: 8px solid #3b2f22; }
   .c { position: absolute; border: 1px solid rgba(0,0,0,0.25); }
-  .p { position: absolute; border-radius: 50%; -webkit-transition: background 0.3s; transition: background 0.3s; }
+  .p { position: absolute; border-radius: 50%; }
   .p.n { background: #2b2622; box-shadow: inset 0 -5px 0 rgba(255,255,255,0.08); }
   .p.b { background: #fbf6ea; box-shadow: inset 0 -5px 0 rgba(0,0,0,0.12); }
   .p.ok { background: rgba(255,255,255,0.28); }
@@ -37,11 +37,18 @@
 (function () {
   'use strict';
   var N = 8, CLAVE = 'abuela-reversi-v1';
-  var tab = J.$('tab'), lado = J.$('lado'), t = [], piezas = [], turno = 1, ocupado = false, ultima = -1;
+  var esperaOla = 0, tab = J.$('tab'), lado = J.$('lado'), t = [], piezas = [], turno = 1, ocupado = false, ultima = -1;
   // 1 = negras (abuela), 2 = blancas (compu)
   var PESO = [
     [100, -20, 10, 5, 5, 10, -20, 100], [-20, -40, -2, -2, -2, -2, -40, -20], [10, -2, 1, 1, 1, 1, -2, 10], [5, -2, 1, 0, 0, 1, -2, 5],
     [5, -2, 1, 0, 0, 1, -2, 5], [10, -2, 1, 1, 1, 1, -2, 10], [-20, -40, -2, -2, -2, -2, -40, -20], [100, -20, 10, 5, 5, 10, -20, 100]];
+  // peso: cuánto cuida las esquinas y orillas; azar: cuánto se distrae; mira: si revisa lo que puedes contestar
+  var NIV = {
+    facil: { peso: 0.15, azar: 20, mira: false },
+    normal: { peso: 1, azar: 6, mira: false },
+    dificil: { peso: 1, azar: 1, mira: true }
+  };
+  var P = NIV.normal, CLAVE_N = CLAVE;   // Normal guarda la partida donde siempre; los otros niveles aparte
   var DIRS = [[-1, -1], [-1, 0], [-1, 1], [0, -1], [0, 1], [1, -1], [1, 0], [1, 1]];
 
   for (var i = 0; i < 64; i++) {
@@ -90,19 +97,43 @@
     for (var k = 0; k < ops.length; k++) marca[ops[k].f * N + ops[k].c] = 1;
     for (var i = 0; i < 64; i++) {
       var v = t[Math.floor(i / N)][i % N];
-      piezas[i].className = 'p' + (v === 1 ? ' n' : v === 2 ? ' b' : marca[i] ? ' ok' : '') + (i === ultima ? ' ult' : '');
+      if (v && volteando[i]) v = 3 - v;   // todavía no le toca voltearse: enseña su color viejo
+      piezas[i].className = 'p' + (v === 1 ? ' n' : v === 2 ? ' b' : marca[i] ? ' ok' : '') + (i === ultima ? ' ult' : '') + J.anim(piezas[i]);
     }
     var n = contar();
     lado.innerHTML = '&#9899; T&uacute;: <b>' + n[0] + '</b><br>&#9898; Compu: <b>' + n[1] + '</b><br><button class="btn claro chico" id="otra">Empezar de nuevo</button>';
     J.$('otra').onclick = function () { J.dialogo('¿Empezar de nuevo?', 'Se pierde esta partida.', [{ texto: 'Sí', accion: nueva }, { texto: 'No', claro: true }]); };
-    J.guardar(CLAVE, { t: t, turno: turno });
+    J.guardar(CLAVE_N, { t: t, turno: turno });
   }
 
+  // Pone la ficha (cae con un brinquito) y voltea en 3D las que come, en ola desde la nueva.
+  // Devuelve cuánto tarda la ola, para que la compu espere a que termine.
+  var volteando = {};
   function poner(j, q) {
     t[j.f][j.c] = q;
-    for (var k = 0; k < j.v.length; k++) t[j.v[k][0]][j.v[k][1]] = q;
     ultima = j.f * N + j.c;
+    J.animar(piezas[ultima], 'aparece');
     J.tono(q === 1 ? 520 : 400, 0.08, 'triangle');
+    var tarda = 0;
+    for (var k = 0; k < j.v.length; k++) {
+      var f = j.v[k][0], c = j.v[k][1], i = f * N + c;
+      t[f][c] = q;
+      var dist = Math.max(Math.abs(f - j.f), Math.abs(c - j.c));
+      var retraso = 120 + dist * 90;
+      tarda = Math.max(tarda, retraso + 460);
+      volteando[i] = (volteando[i] || 0) + 1;
+      (function (i, retraso) {
+        J.voltear(piezas[i], function () {
+          volteando[i]--;
+          if (!volteando[i]) delete volteando[i];
+          var v = t[Math.floor(i / N)][i % N];
+          piezas[i].className = 'p' + (v === 1 ? ' n' : ' b') + (i === ultima ? ' ult' : '') + J.anim(piezas[i]);
+          J.tono(700 + (retraso % 5) * 40, 0.04, 'sine');
+        }, retraso);
+      })(i, retraso);
+    }
+    if (j.v.length >= 4) setTimeout(function () { var p = J.centro(piezas[j.f * N + j.c]); J.puntos('+' + j.v.length, p.x, p.y, q === 1 ? '#3d5a36' : '#7a6650'); }, 200);
+    return tarda;
   }
 
   function siguiente() {
@@ -112,33 +143,56 @@
       if (!suyas.length) { turno = 1; J.aviso('La compu pasa'); pintar(); J.$('info').innerHTML = 'Te toca'; return; }
       ocupado = true; pintar(); J.$('info').innerHTML = 'Piensa la compu&hellip;';
       setTimeout(function () {
+        if (turno !== 2) return;   // cambiaron de nivel mientras pensaba
         var mejor = -1e9, el = [];
         for (var k = 0; k < suyas.length; k++) {
-          var s = PESO[suyas[k].f][suyas[k].c] + suyas[k].v.length + Math.random() * 6;
+          var s = PESO[suyas[k].f][suyas[k].c] * P.peso + suyas[k].v.length + Math.random() * P.azar;
+          if (P.mira) s -= respuesta(suyas[k]);
           if (s > mejor) { mejor = s; el = suyas[k]; }
         }
-        poner(el, 2); ocupado = false; turno = 1; siguiente();
-      }, 700);
+        var tarda = poner(el, 2); turno = 1;
+        setTimeout(function () { ocupado = false; if (turno === 1) siguiente(); }, Math.max(0, tarda - 250));
+        pintar();
+      }, 700 + esperaOla);
     } else {
       if (!mias.length) { J.aviso('No tienes jugada, pasas'); turno = 2; setTimeout(siguiente, 900); return; }
       J.$('info').innerHTML = 'Te toca: los puntitos son donde puedes poner';
       pintar();
     }
   }
+  // Difícil: lo mejor que le quedaría a la abuela después de esa jugada
+  function respuesta(j) {
+    var b2 = [];
+    for (var f = 0; f < N; f++) b2.push(t[f].slice());
+    b2[j.f][j.c] = 2;
+    for (var k = 0; k < j.v.length; k++) b2[j.v[k][0]][j.v[k][1]] = 2;
+    var ops = jugadas(b2, 1), peor = 0;
+    for (k = 0; k < ops.length; k++) peor = Math.max(peor, PESO[ops[k].f][ops[k].c] + ops[k].v.length * 0.5);
+    return peor * 0.8;
+  }
   function terminar() {
     pintar();
     var n = contar();
-    J.borrar(CLAVE);
+    J.borrar(CLAVE_N);
+    var p = partida;
+    setTimeout(function () { if (p === partida) final(n); }, 1100);   // deja que acabe la última ola de volteos
+  }
+  function final(n) {
     if (n[0] > n[1]) { J.fanfarria(); J.dialogo('¡Ganaste! 🎉', n[0] + ' contra ' + n[1], [{ texto: 'Otra vez', accion: nueva }]); }
     else if (n[0] < n[1]) { J.triste(); J.dialogo('Ganó la compu', n[0] + ' contra ' + n[1], [{ texto: 'Otra vez', accion: nueva }]); }
     else J.dialogo('Empate', n[0] + ' contra ' + n[1], [{ texto: 'Otra vez', accion: nueva }]);
   }
+  var partida = 0;
   function nueva() {
+    partida++;
     t = [];
     for (var f = 0; f < N; f++) { t.push([]); for (var c = 0; c < N; c++) t[f].push(0); }
     t[3][3] = t[4][4] = 2; t[3][4] = t[4][3] = 1;
-    turno = 1; ultima = -1; ocupado = false;
+    turno = 1; ultima = -1; ocupado = false; volteando = {};
     siguiente();
+    // el tablero entra y las 4 fichas del centro aparecen una tras otra
+    J.animar(tab, 'entra');
+    J.escalonar([piezas[27], piezas[28], piezas[36], piezas[35]], 'aparece', 110, 350);
   }
 
   J.toque(tab, function (x, y, obj) {
@@ -146,15 +200,24 @@
     if (!el || ocupado || turno !== 1) return;
     var f = Math.floor(el.pos / N), c = el.pos % N, v = volteos(t, f, c, 1);
     if (!v.length) { J.aviso('Ahí no se puede'); return; }
-    poner({ f: f, c: c, v: v }, 1);
-    turno = 2; siguiente();
+    esperaOla = poner({ f: f, c: c, v: v }, 1);
+    turno = 2; siguiente(); esperaOla = 0;
   });
 
   J.iniciarBarra();
   J.alRedimensionar(maquetar);
   maquetar();
-  var g = J.cargar(CLAVE);
-  if (g && g.t) { t = g.t; turno = 1; siguiente(); } else nueva();
+  var primera = true;
+  J.dificultad('reversi', function (n) {
+    P = NIV[n]; CLAVE_N = n === 'normal' ? CLAVE : CLAVE + '-' + n;
+    var g = primera ? J.cargar(CLAVE_N) : null;   // al cambiar de nivel se empieza de nuevo
+    primera = false;
+    if (g && g.t) { t = g.t; turno = 1; ocupado = false; siguiente(); J.animar(tab, 'entra'); } else nueva();
+  }, {
+    facil: 'La compu juega casi al azar.',
+    normal: 'La compu cuida las esquinas.',
+    dificil: 'La compu cuida las esquinas y piensa en tu jugada.'
+  });
 })();
 </script>
 </body>

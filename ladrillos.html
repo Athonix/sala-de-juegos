@@ -38,12 +38,21 @@
   var lienzo = J.$('lienzo'), ctx = lienzo.getContext('2d'), W = 0, H = 0;
   var tabla = { x: 0, w: 160, h: 18, y: 0 }, bola = { x: 0, y: 0, vx: 0, vy: 0, r: 12, pegada: true };
   var ladrillos = [], vidas = 3, nivel = 1, puntos = 0, jugando = false, ultimo = 0, objetivoX = null;
-  var record = (J.cargar(CLAVE) || {}).record || 0;
+  var datos = J.cargar(CLAVE) || {}, record = datos.record || 0;
+  // vel: rapidez de la pelota; tabla: ancho de la tabla; vidas: con cuántas empiezas
+  var NIV = {
+    facil: { vel: 0.72, tabla: 1.4, vidas: 5 },
+    normal: { vel: 1, tabla: 1, vidas: 3 },
+    dificil: { vel: 1.22, tabla: 0.78, vidas: 2 }
+  };
+  var dif = 'normal', P = NIV.normal;
+  // el récord de Normal sigue en «record» (el de antes); los otros niveles tienen el suyo
+  function claveRecord() { return dif === 'normal' ? 'record' : 'record-' + dif; }
 
   function maquetar() {
     W = J.ancho(); H = J.alto();
     lienzo.width = W; lienzo.height = H; lienzo.style.width = W + 'px'; lienzo.style.height = H + 'px';
-    tabla.w = Math.max(140, W * 0.2); tabla.h = Math.max(16, H * 0.025); tabla.y = H - 70;
+    tabla.w = Math.max(140 * Math.min(1, P.tabla), W * 0.2 * P.tabla); tabla.h = Math.max(16, H * 0.025); tabla.y = H - 70;
     bola.r = Math.max(10, Math.min(W, H) * 0.017);
     if (!ladrillos.length || !jugando) armar();
     dibujar();
@@ -58,7 +67,7 @@
   function pegar() { bola.pegada = true; bola.x = tabla.x + tabla.w / 2; bola.y = tabla.y - bola.r - 1; }
   function lanzar() {
     if (!bola.pegada) return;
-    var vel = Math.min(W, H) * (0.75 + nivel * 0.07);
+    var vel = Math.min(W, H) * (0.75 + nivel * 0.07) * P.vel;
     var a = -Math.PI / 2 + (Math.random() - 0.5) * 0.8;
     bola.vx = Math.cos(a) * vel; bola.vy = Math.sin(a) * vel; bola.pegada = false;
   }
@@ -82,6 +91,7 @@
       var a = -Math.PI / 2 + rel * 1.0;
       bola.vx = Math.cos(a) * vel; bola.vy = Math.sin(a) * vel; bola.y = tabla.y - bola.r;
       J.tono(440, 0.05, 'triangle');
+      tabla.golpe = Date.now();
     }
     // ladrillos
     for (var i = 0; i < ladrillos.length; i++) {
@@ -90,7 +100,7 @@
       var cx = Math.max(l.x, Math.min(bola.x, l.x + l.w)), cy = Math.max(l.y, Math.min(bola.y, l.y + l.h));
       var dx = bola.x - cx, dy = bola.y - cy;
       if (dx * dx + dy * dy <= bola.r * bola.r) {
-        l.vivo = false; puntos += 10; info();
+        l.vivo = false; l.muere = Date.now(); puntos += 10; info();
         if (Math.abs(dx) > Math.abs(dy)) bola.vx = -bola.vx; else bola.vy = -bola.vy;
         J.tono(600 + (i % 8) * 40, 0.06, 'square');
         break;
@@ -105,13 +115,36 @@
     if (!quedan) terminar(true);
   }
   function dibujar() {
+    var ahora = Date.now();
     ctx.clearRect(0, 0, W, H);
     for (var i = 0; i < ladrillos.length; i++) {
-      var l = ladrillos[i]; if (!l.vivo) continue;
+      var l = ladrillos[i];
+      if (!l.vivo) {
+        // el ladrillo roto se infla, gira tantito y se desvanece (0.3 s)
+        var t = (ahora - (l.muere || 0)) / 300;
+        if (t >= 1) continue;
+        ctx.save(); ctx.globalAlpha = 1 - t;
+        ctx.translate(l.x + l.w / 2, l.y + l.h / 2 + t * 30); ctx.rotate((i % 2 ? 1 : -1) * t * 0.5); ctx.scale(1 + t * 0.4, 1 + t * 0.4);
+        ctx.fillStyle = l.col; ctx.fillRect(-l.w / 2, -l.h / 2, l.w, l.h);
+        ctx.restore();
+        continue;
+      }
+      var tn = l.nace ? (ahora - l.nace) / 300 : 1;
+      if (tn < 0) continue;
+      if (tn < 1) {   // aparece con un estirón
+        var e = 1 - Math.pow(1 - tn, 3), k = 0.2 + 0.8 * e + Math.sin(tn * Math.PI) * 0.12;
+        ctx.save(); ctx.translate(l.x + l.w / 2, l.y + l.h / 2); ctx.scale(k, k);
+        ctx.fillStyle = l.col; ctx.fillRect(-l.w / 2, -l.h / 2, l.w, l.h);
+        ctx.restore();
+        continue;
+      }
       ctx.fillStyle = l.col; ctx.fillRect(l.x, l.y, l.w, l.h);
       ctx.fillStyle = 'rgba(255,255,255,0.25)'; ctx.fillRect(l.x, l.y, l.w, 5);
     }
-    ctx.fillStyle = '#fffaf0'; ctx.fillRect(tabla.x, tabla.y, tabla.w, tabla.h);
+    // la tabla se aplasta un poquito cuando la bola rebota en ella
+    var g = tabla.golpe ? (ahora - tabla.golpe) / 200 : 1, ap = g < 1 ? Math.sin(g * Math.PI) * 0.35 : 0;
+    ctx.fillStyle = '#fffaf0';
+    ctx.fillRect(tabla.x - tabla.w * ap * 0.08, tabla.y + tabla.h * ap * 0.5, tabla.w * (1 + ap * 0.16), tabla.h * (1 - ap * 0.5));
     ctx.fillStyle = '#f2c230'; ctx.beginPath(); ctx.arc(bola.x, bola.y, bola.r, 0, Math.PI * 2); ctx.fill();
   }
   function ciclo() {
@@ -124,14 +157,15 @@
   }
   function empezar(reiniciar) {
     J.$('inicio').style.display = 'none';
-    if (reiniciar) { vidas = 3; nivel = 1; puntos = 0; }
+    if (reiniciar) { vidas = P.vidas; nivel = 1; puntos = 0; }
     armar(); info();
+    for (var i = 0; i < ladrillos.length; i++) ladrillos[i].nace = Date.now() + 150 + i * 14;   // los ladrillos aparecen en ola
     jugando = true; ultimo = Date.now(); ciclo();
     J.aviso('Toca para lanzar');
   }
   function terminar(gano) {
     jugando = false;
-    if (puntos > record) { record = puntos; J.guardar(CLAVE, { record: record }); }
+    if (puntos > record) { record = puntos; datos[claveRecord()] = record; J.guardar(CLAVE, datos); }
     info();
     if (gano) { J.fanfarria(); nivel++; J.dialogo('¡Nivel completo! 🎉', 'Vamos al nivel ' + nivel + '.', [{ texto: 'Seguir', accion: function () { empezar(false); } }]); }
     else { J.triste(); J.dialogo('Se acabaron las vidas', 'Hiciste <b>' + puntos + ' puntos</b>.', [{ texto: 'Otra vez', accion: function () { empezar(true); } }]); }
@@ -146,7 +180,16 @@
 
   J.iniciarBarra();
   J.alRedimensionar(maquetar);
-  maquetar(); info();
+  J.dificultad('ladrillos', function (n) {
+    jugando = false; J.$('inicio').style.display = 'block';
+    dif = n; P = NIV[n]; record = datos[claveRecord()] || 0;
+    vidas = P.vidas; nivel = 1; puntos = 0; ladrillos = [];
+    maquetar(); info();
+  }, {
+    facil: 'Pelota lenta, tabla ancha y 5 vidas.',
+    normal: 'Pelota normal y 3 vidas.',
+    dificil: 'Pelota rápida, tabla angosta y 2 vidas.'
+  });
 })();
 </script>
 </body>

@@ -40,13 +40,22 @@
   'use strict';
   var CLAVE = 'abuela-mahjong-v2';
   var DIBUJOS = ['r-manzana', 'r-naranja', 'r-limon', 'r-uva', 'r-sandia', 'fresa', 'cereza', 'flor', 'girasol', 'rosa', 'gato', 'perro', 'conejo', 'tortuga', 'estrella', 'luna', 'globo', 'regalo', 'campana', 'hongo'];
+  // cols × filas de la capa de abajo; capas: cuántos pisos; tipos: cuántos dibujos distintos
+  var NIV = {
+    facil: { cols: 6, filas: 4, capas: 2, tipos: 8 },
+    normal: { cols: 8, filas: 5, capas: 3, tipos: 20 },
+    dificil: { cols: 8, filas: 5, capas: 4, tipos: 20 }
+  };
+  var P = NIV.normal, CLAVE_N = CLAVE;   // Normal guarda donde siempre; los otros niveles aparte
   var mesa = J.$('mesa'), fichas = [], sel = null, tw = 60, th = 75, dx = 6;
 
   function forma() {
     var r = [], x, y;
-    for (y = 0; y < 5; y++) for (x = 0; x < 8; x++) r.push({ l: 0, x: x, y: y });
-    for (y = 1; y < 4; y++) for (x = 1; x < 7; x++) r.push({ l: 1, x: x, y: y });
-    for (x = 2; x < 6; x++) r.push({ l: 2, x: x, y: 2 });
+    var C = P.cols, F = P.filas;
+    for (y = 0; y < F; y++) for (x = 0; x < C; x++) r.push({ l: 0, x: x, y: y });
+    for (y = 1; y < F - 1; y++) for (x = 1; x < C - 1; x++) r.push({ l: 1, x: x, y: y });
+    if (P.capas > 2) for (x = 2; x < C - 2; x++) r.push({ l: 2, x: x, y: 2 });
+    if (P.capas > 3) for (x = 3; x < C - 3; x++) r.push({ l: 3, x: x, y: 2 });
     return r;
   }
   function hay(lista, l, x, y) { for (var i = 0; i < lista.length; i++) { var f = lista[i]; if (!f.fuera && f.l === l && f.x === x && f.y === y) return true; } return false; }
@@ -59,7 +68,7 @@
     for (var intento = 0; intento < 200; intento++) {
       var copia = [], i;
       for (i = 0; i < lista.length; i++) copia.push({ l: lista[i].l, x: lista[i].x, y: lista[i].y, ref: lista[i] });
-      var ok = true, tipos = J.barajar(DIBUJOS.slice()), t = 0;
+      var ok = true, tipos = J.barajar(DIBUJOS.slice()).slice(0, P.tipos), t = 0;
       while (true) {
         var vivos = 0, libres = [];
         for (i = 0; i < copia.length; i++) if (!copia[i].fuera) { vivos++; if (libre(copia, copia[i])) libres.push(copia[i]); }
@@ -77,10 +86,11 @@
 
   function maquetar() {
     var W = J.ancho(), H = J.alto();
-    tw = Math.floor(Math.min((W - 40) / 8.4, (H - 190) / 5 / 1.25));
+    var C = P.cols, F = P.filas;
+    tw = Math.floor(Math.min((W - 40) / (C + 0.4), (H - 190) / F / 1.25));
     th = Math.floor(tw * 1.25); dx = Math.max(4, Math.floor(tw * 0.1));
-    mesa.style.left = Math.floor((W - tw * 8) / 2) + 'px';
-    mesa.style.top = (96 + Math.floor((H - 180 - th * 5) / 2) + dx * 2) + 'px';
+    mesa.style.left = Math.floor((W - tw * C) / 2) + 'px';
+    mesa.style.top = (96 + Math.floor((H - 180 - th * F) / 2) + dx * 2) + 'px';
     pintar();
   }
   function pintar() {
@@ -107,12 +117,15 @@
     for (i = 0; i < libres.length; i++) for (j = i + 1; j < libres.length; j++) if (libres[i].d === libres[j].d) return [libres[i], libres[j]];
     return null;
   }
-  function guardar() { J.guardar(CLAVE, fichas); }
-  function nuevo() { fichas = forma(); repartir(fichas); sel = null; guardar(); pintar(); }
+  function guardar() { J.guardar(CLAVE_N, fichas); }
+  function elDe(f) { var h = mesa.childNodes; for (var i = 0; i < h.length; i++) if (h[i].ficha === f) return h[i]; return null; }
+  // las fichas caen en su lugar una tras otra, de la capa de abajo a la de arriba
+  function llegar() { J.escalonar(mesa.childNodes, 'aparece', 9, 100); }
+  function nuevo() { fichas = forma(); repartir(fichas); sel = null; guardar(); pintar(); llegar(); }
   function revolver() {
     var vivas = []; for (var i = 0; i < fichas.length; i++) if (!fichas[i].fuera) vivas.push(fichas[i]);
     var tmp = []; for (i = 0; i < vivas.length; i++) tmp.push(vivas[i]);
-    repartir(tmp); sel = null; guardar(); pintar(); J.aviso('Revueltas');
+    repartir(tmp); sel = null; guardar(); pintar(); llegar(); J.aviso('Revueltas');
   }
   function quitarPistas() { for (var i = 0; i < fichas.length; i++) fichas[i].pista = false; }
 
@@ -121,26 +134,44 @@
     if (!e) return;
     var f = e.ficha;
     quitarPistas();
-    if (!libre(fichas, f)) { J.aviso('Esa ficha está tapada'); pintar(); return; }
-    if (!sel) { sel = f; J.tono(600, 0.04); pintar(); return; }
+    if (!libre(fichas, f)) { J.aviso('Esa ficha está tapada'); pintar(); J.animar(elDe(f), 'sacude'); return; }
+    if (!sel) { sel = f; J.tono(600, 0.04); pintar(); J.animar(elDe(f), 'rebote'); return; }
     if (sel === f) { sel = null; pintar(); return; }
     if (sel.d === f.d) {
+      // copias de las dos fichas que se quedan encima, brincan y se encogen hasta desaparecer
+      var copias = [elDe(sel), elDe(f)];
       sel.fuera = f.fuera = true; sel = null; J.tono(760, 0.1, 'triangle');
       guardar(); pintar();
+      for (var c = 0; c < 2; c++) if (copias[c]) (function (el, k) {
+        el.className = 'f sel'; el.ficha = undefined; el.style.zIndex = 50; el.style.pointerEvents = 'none';
+        mesa.appendChild(el);
+        var pc = J.centro(el); J.chispas(pc.x, pc.y, 6);
+        J.animar(el, 'encoge', function () { if (el.parentNode) el.parentNode.removeChild(el); }, k * 70);
+      })(copias[c], c);
       var quedan = 0; for (var i = 0; i < fichas.length; i++) if (!fichas[i].fuera) quedan++;
-      if (!quedan) { J.borrar(CLAVE); J.fanfarria(); J.dialogo('¡Ganaste! 🎉', 'Quitaste todas las fichas.', [{ texto: 'Otro juego', accion: nuevo }]); return; }
+      if (!quedan) { J.borrar(CLAVE_N); J.fanfarria(); var pm = J.centro(mesa); J.chispas(pm.x, pm.y, 14); J.dialogo('¡Ganaste! 🎉', 'Quitaste todas las fichas.', [{ texto: 'Otro juego', accion: nuevo }]); return; }
       if (!parejas()) setTimeout(function () { J.dialogo('No quedan parejas libres', 'Revuelvo las fichas que quedan para que puedas seguir.', [{ texto: 'Revolver', accion: revolver }]); }, 400);
-    } else { sel = f; J.tono(500, 0.04); pintar(); }
+    } else { sel = f; J.tono(500, 0.04); pintar(); J.animar(elDe(f), 'rebote'); }
   });
-  J.$('pista').onclick = function () { var p = parejas(); quitarPistas(); if (p) { p[0].pista = p[1].pista = true; pintar(); } else revolver(); };
+  J.$('pista').onclick = function () { var p = parejas(); quitarPistas(); if (p) { p[0].pista = p[1].pista = true; pintar(); J.animar(elDe(p[0]), 'salto'); J.animar(elDe(p[1]), 'salto', null, 120); } else revolver(); };
   J.$('revolver').onclick = revolver;
   J.$('nuevo').onclick = function () { J.dialogo('¿Empezar otro?', 'Se pierde este juego.', [{ texto: 'Sí', accion: nuevo }, { texto: 'No', claro: true }]); };
 
   J.iniciarBarra();
   J.alRedimensionar(maquetar);
-  var g = J.cargar(CLAVE);
-  if (g && g.length) fichas = g; else { fichas = forma(); repartir(fichas); }
-  maquetar();
+  var primera = true;
+  J.dificultad('mahjong', function (n) {
+    P = NIV[n]; CLAVE_N = n === 'normal' ? CLAVE : CLAVE + '-' + n;
+    var g = primera ? J.cargar(CLAVE_N) : null;   // al cambiar de nivel se empieza de nuevo
+    primera = false; sel = null;
+    if (g && g.length) fichas = g; else { fichas = forma(); repartir(fichas); guardar(); }
+    maquetar();
+    llegar();
+  }, {
+    facil: 'Menos fichas, más grandes y menos dibujos.',
+    normal: '62 fichas en 3 pisos.',
+    dificil: '64 fichas en 4 pisos.'
+  });
 })();
 </script>
 </body>

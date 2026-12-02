@@ -16,7 +16,7 @@
   .pal { font-size: 26px; font-weight: 600; padding: 6px 4px; color: #3b2f22; }
   .pal.lista { color: #b0a08a; text-decoration: line-through; }
   #tema { font-size: 22px; color: #7a6650; margin-bottom: 8px; }
-  #nueva { position: absolute; right: 96px; top: 14px; }
+  #nueva { position: absolute; left: 160px; top: 14px; }
 </style>
 </head>
 <body>
@@ -47,6 +47,13 @@
   var LETRAS = 'AAAABCCDDEEEEFGHIIIJLLMMNNOOOOPQRRSSSTTUUVYZ';
   var N = 11, CUANTAS = 8;
   var DIRS = [[0, 1], [1, 0], [1, 1]];
+  // n: tamaño de la sopa; cuantas: palabras; largo: palabra más larga; dirs: hacia dónde van; reves: si algunas van al revés
+  var NIV = {
+    facil: { n: 9, cuantas: 6, largo: 7, dirs: [[0, 1], [1, 0]], reves: false },
+    normal: { n: 11, cuantas: 8, largo: 11, dirs: [[0, 1], [1, 0], [1, 1]], reves: false },
+    dificil: { n: 12, cuantas: 10, largo: 12, dirs: [[0, 1], [1, 0], [1, 1]], reves: true }
+  };
+  var P = NIV.normal, CLAVE_N = CLAVE;   // Normal guarda donde siempre; los otros niveles aparte
 
   var rejilla = J.$('rejilla'), lista = J.$('lista');
   var S = null;   // {tema, letras[N][N], palabras:[{p, f, c, df, dc, lista}]}
@@ -60,20 +67,21 @@
     var g = [], f, c;
     for (f = 0; f < N; f++) { g.push([]); for (c = 0; c < N; c++) g[f].push(''); }
     var puestas = [];
-    for (var i = 0; i < candidatas.length && puestas.length < CUANTAS; i++) {
+    for (var i = 0; i < candidatas.length && puestas.length < P.cuantas; i++) {
       var p = candidatas[i];
-      if (p.length > N) continue;
+      if (p.length > N || p.length > P.largo) continue;
+      var escrita = P.reves && Math.random() < 0.4 ? p.split('').reverse().join('') : p;
       for (var intento = 0; intento < 150; intento++) {
-        var d = DIRS[Math.floor(Math.random() * DIRS.length)];
+        var d = P.dirs[Math.floor(Math.random() * P.dirs.length)];
         var f0 = Math.floor(Math.random() * (N - (d[0] ? p.length - 1 : 0)));
         var c0 = Math.floor(Math.random() * (N - (d[1] ? p.length - 1 : 0)));
         var ok = true;
         for (var j = 0; j < p.length; j++) {
           var x = g[f0 + d[0] * j][c0 + d[1] * j];
-          if (x && x !== p.charAt(j)) { ok = false; break; }
+          if (x && x !== escrita.charAt(j)) { ok = false; break; }
         }
         if (!ok) continue;
-        for (j = 0; j < p.length; j++) g[f0 + d[0] * j][c0 + d[1] * j] = p.charAt(j);
+        for (j = 0; j < p.length; j++) g[f0 + d[0] * j][c0 + d[1] * j] = escrita.charAt(j);
         puestas.push({ p: p, f: f0, c: c0, df: d[0], dc: d[1], lista: false });
         break;
       }
@@ -84,9 +92,10 @@
     guardar();
   }
 
-  function guardar() { J.guardar(CLAVE, S); }
+  function guardar() { J.guardar(CLAVE_N, S); }
 
   function maquetar() {
+    if (!S) return;   // todavía no se elige el nivel
     var W = window.innerWidth, H = window.innerHeight - 80;
     var horizontal = W > H;
     var lado = horizontal ? Math.min(H - 30, W * 0.64) : Math.min(W - 30, H * 0.66);
@@ -137,7 +146,7 @@
         var cl = 'let';
         if (pendiente && pendiente.f === f && pendiente.c === c) cl += ' inicio';
         else if (enLinea(linea, f, c)) cl += ' marca';
-        el.className = cl;
+        el.className = cl + J.anim(el);
         el.style.background = (cl === 'let' && fondo[f][c]) ? fondo[f][c] : '';
       }
     }
@@ -148,7 +157,7 @@
       if (!S.palabras[k].lista) faltan++;
     }
     lista.innerHTML = html;
-    J.$('titulo').innerHTML = faltan ? 'Faltan ' + faltan + ' palabras' : '¡Completa!';
+    J.$('titulo').innerHTML = faltan ? (faltan === 1 ? 'Falta 1' : 'Faltan ' + faltan) : '¡Completa!';   // corto, para que quepan los botones de la barra
   }
 
   function celdasLinea(a, b) {
@@ -175,6 +184,7 @@
       if (w.lista) continue;
       if (l.length === w.p.length && (txt === w.p || rev === w.p)) {
         w.lista = true;
+        festejar(l, k);
         J.tono(660, 0.15); setTimeout(function () { J.tono(880, 0.2); }, 110);
         J.aviso('¡' + w.p.charAt(0) + w.p.substring(1).toLowerCase() + '!');
         guardar();
@@ -185,10 +195,25 @@
     return false;
   }
 
+  // las letras de la palabra encontrada brincan una tras otra y la palabra de la lista se tacha con un estirón
+  function festejar(l, k) {
+    setTimeout(function () {
+      for (var i = 0; i < l.length; i++) J.animar(els[l[i].f][l[i].c], 'salto', null, i * 55);
+      var m = l[Math.floor(l.length / 2)], p = J.centro(els[m.f][m.c]);
+      J.chispas(p.x, p.y, 8);
+      var pal = lista.getElementsByClassName('pal')[k];
+      if (pal) J.animar(pal, 'aparece');
+    }, 0);
+  }
+  // letras nuevas: aparecen en ola diagonal
+  function entrada() {
+    for (var f = 0; f < N; f++) for (var c = 0; c < N; c++) J.animar(els[f][c], 'aparece', null, (f + c) * 22);
+    J.escalonar(lista.getElementsByClassName('pal'), 'sube', 50, 300);
+  }
   function revisarFin() {
     for (var k = 0; k < S.palabras.length; k++) if (!S.palabras[k].lista) return;
     setTimeout(function () {
-      J.dialogo('¡Muy bien! 🎉', 'Encontraste todas las palabras.', [{ texto: 'Otra sopa', accion: function () { crear(); maquetar(); } }]);
+      J.dialogo('¡Muy bien! 🎉', 'Encontraste todas las palabras.', [{ texto: 'Otra sopa', accion: function () { crear(); maquetar(); entrada(); } }]);
     }, 900);
   }
 
@@ -239,13 +264,23 @@
   window.addEventListener('mousemove', function (e) { seguir(e.clientX, e.clientY); }, false);
   window.addEventListener('mouseup', function () { soltar(); }, false);
 
-  J.$('nueva').onclick = function () { pendiente = null; crear(); maquetar(); };
+  J.$('nueva').onclick = function () { pendiente = null; crear(); maquetar(); entrada(); };
   J.iniciarBarra(guardar);
   J.alRedimensionar(maquetar);
 
-  S = J.cargar(CLAVE);
-  if (!S || !S.letras) crear();
-  maquetar();
+  var primera = true;
+  J.dificultad('sopa', function (n) {
+    P = NIV[n]; N = P.n; CLAVE_N = n === 'normal' ? CLAVE : CLAVE + '-' + n;
+    S = primera ? J.cargar(CLAVE_N) : null;   // al cambiar de nivel se empieza de nuevo
+    primera = false; pendiente = null; inicio = fin = null; arrastrando = false;
+    if (!S || !S.letras || S.letras.length !== N) crear();
+    maquetar();
+    entrada();
+  }, {
+    facil: 'Sopa chica, 6 palabras, solo derechas y hacia abajo.',
+    normal: '8 palabras, también en diagonal.',
+    dificil: 'Sopa grande, 10 palabras y algunas al revés.'
+  });
 })();
 </script>
 </body>
