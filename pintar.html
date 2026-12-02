@@ -14,6 +14,7 @@
   #paleta { position: absolute; left: 0; right: 0; text-align: center; font-size: 0; }
   .col, .herr { display: inline-block; vertical-align: middle; margin: 5px; border-radius: 50%; border: 4px solid #fffaf0; }
   .col.act, .herr.act { border-color: #3b2f22; }
+  .herr .dibujo { width: 84%; height: 84%; margin: 4% auto 0 auto; }
   .herr { border-radius: 14px; background: #fffaf0; text-align: center; color: #3b2f22; }
 </style>
 </head>
@@ -34,7 +35,9 @@
   'use strict';
   var CLAVE = 'abuela-pintar-v1';
   var COLORES = ['#222222', '#c0392b', '#e67e22', '#f1c40f', '#27ae60', '#2980b9', '#8e44ad', '#e86fa8', '#8b5a2b', '#ffffff'];
-  var SELLOS = ['🌸', '⭐', '❤️', '🐱', '🌳', '🏠', '☀️'];
+  var SELLOS = ['flor', 'estrella', 'corazon', 'gato', 'arbol', 'casa', 'sol'];
+  var IMGS = {};
+  for (var q = 0; q < SELLOS.length; q++) { IMGS[SELLOS[q]] = new Image(); IMGS[SELLOS[q]].src = J.img(SELLOS[q]); }
   // herramientas: grosor chico/grande, sellos, borrar todo
   var lienzo = J.$('lienzo'), ctx = lienzo.getContext('2d'), paleta = J.$('paleta');
   var color = COLORES[1], grosor = 10, sello = null, dibujando = false, ultX = 0, ultY = 0, LW = 0, LH = 0;
@@ -46,7 +49,7 @@
   paleta.appendChild(document.createElement('br'));
   boton('herr', '<span style="display:inline-block;width:10px;height:10px;border-radius:5px;background:#3b2f22"></span>', 'grosor', 10);
   boton('herr', '<span style="display:inline-block;width:26px;height:26px;border-radius:13px;background:#3b2f22"></span>', 'grosor', 26);
-  for (i = 0; i < SELLOS.length; i++) boton('herr', SELLOS[i], 'sello', SELLOS[i]);
+  for (i = 0; i < SELLOS.length; i++) boton('herr', J.dibujo(SELLOS[i]), 'sello', SELLOS[i]);
   boton('herr', '&#128465;', 'limpiar', true);
 
   function marcar() {
@@ -84,9 +87,9 @@
   }
   function inicio(p) {
     if (sello) {
-      var tam = 70;
-      ctx.fillStyle = '#000'; ctx.font = tam + 'px "Apple Color Emoji", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText(sello, p[0], p[1]); J.tono(600, 0.06, 'triangle'); guardar(); return;
+      var tam = 90, im = IMGS[sello];
+      if (im.complete) ctx.drawImage(im, p[0] - tam / 2, p[1] - tam / 2, tam, tam);
+      J.tono(600, 0.06, 'triangle'); guardar(); return;
     }
     dibujando = true; ultX = p[0]; ultY = p[1];
     ctx.fillStyle = color; ctx.beginPath(); ctx.arc(p[0], p[1], grosor / 2, 0, Math.PI * 2); ctx.fill();

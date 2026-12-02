@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="es" manifest="tiendita.appcache">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Loter&iacute;a">
+<link rel="apple-touch-icon" href="iconos/loteria.png">
+<title>Loter&iacute;a</title>
+<link rel="stylesheet" href="comun.css">
+<style>
+  body { background: #c9473a; }
+  #tabla { position: absolute; background: #f2c14e; border: 4px solid #3a2a1f; border-radius: 18px; }
+  .carta { position: absolute; background: #fffaf0; border: 3px solid #3a2a1f; border-radius: 10px; overflow: hidden; text-align: center; }
+  .carta .num { position: absolute; left: 5px; top: 2px; font-size: 15px; font-weight: 800; color: #9b2c22; }
+  .carta .dib { display: block; margin: 0 auto; pointer-events: none; }
+  .carta .nom { position: absolute; left: 0; right: 0; bottom: 0; font-weight: 800; color: #3a2a1f; background: #f6ead2; border-top: 2px solid #3a2a1f; white-space: nowrap; overflow: hidden; }
+  .carta .frijol { position: absolute; pointer-events: none; -webkit-animation: pon 0.25s ease-out; animation: pon 0.25s ease-out; }
+  @-webkit-keyframes pon { 0% { -webkit-transform: scale(1.8); opacity: 0; } 100% { -webkit-transform: scale(1); opacity: 1; } }
+  @keyframes pon { 0% { transform: scale(1.8); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+  .carta.gana { background: #d7efc0; }
+  #canta { position: absolute; text-align: center; }
+  #grande { position: relative; margin: 0 auto; }
+  #grande.nueva { -webkit-animation: entra 0.35s ease-out; animation: entra 0.35s ease-out; }
+  #verso { font-size: 22px; font-weight: 600; color: #fffaf0; line-height: 1.3; margin-top: 10px; min-height: 58px; }
+  #salieron { margin-top: 8px; font-size: 0; }
+  #salieron img { width: 52px; height: 52px; margin: 3px; background: #fffaf0; border-radius: 8px; border: 2px solid #3a2a1f; }
+  #controles { margin-top: 10px; }
+  #controles .btn { margin: 4px; }
+  #inicio { position: absolute; left: 0; right: 0; top: 30%; text-align: center; z-index: 5; color: #fffaf0; }
+  #inicio p { font-size: 26px; line-height: 1.4; margin-bottom: 22px; font-weight: 600; }
+  #inicio .btn { font-size: 30px; padding: 22px 46px; }
+</style>
+</head>
+<body>
+<div id="barra">
+  <button id="volver" class="btn claro"></button>
+  <button id="sonido" class="btn claro"></button>
+  <div id="titulo">Loter&iacute;a</div>
+  <div id="info"></div>
+</div>
+<div id="tabla"></div>
+<div id="canta">
+  <div id="grande"></div>
+  <div id="verso"></div>
+  <div id="salieron"></div>
+  <div id="controles"><button class="btn claro chico" id="pausa">Pausa</button><button class="btn claro chico" id="lento">M&aacute;s despacio</button></div>
+</div>
+<div id="inicio"><p>La compu canta las cartas.<br>Si la tienes en tu tabla, t&oacute;cala para ponerle un frijol.<br>Llena una fila, columna o diagonal y &iexcl;Loter&iacute;a!</p><button class="btn" id="empezar">Empezar</button></div>
+<div id="aviso"></div>
+<div id="capa"><div id="caja"><h2 id="ctitulo"></h2><p id="ctexto"></p><div id="cbotones"></div></div></div>
+<script src="comun.js"></script>
+<script>
+(function () {
+  'use strict';
+  var CLAVE = 'abuela-loteria-v1';
+  // [dibujo, nombre, verso que canta la compu]
+  var CARTAS = [
+    ['r-manzana', 'La manzana', 'Roja y brillante, para la maestra'],
+    ['r-sandia', 'La sandía', 'Fresquita en el calor'],
+    ['r-pera', 'La pera', 'Dulce y jugosa, ¿quién la espera?'],
+    ['r-uva', 'Las uvas', 'Doce en Año Nuevo'],
+    ['r-naranja', 'La naranja', 'Para el jugo de la mañana'],
+    ['r-limon', 'El limón', 'Para los tacos y el caldo'],
+    ['pina', 'La piña', 'Con su corona de reina'],
+    ['platano', 'El plátano', 'Amarillo y fácil de pelar'],
+    ['elote', 'El elote', 'Con mayonesa y chile'],
+    ['gato', 'El gato', 'Duerme todo el día'],
+    ['perro', 'El perro', 'El mejor amigo de la casa'],
+    ['gallina', 'La gallina', 'Cacarea cuando pone'],
+    ['vaca', 'La vaca', 'Muu, la de la leche'],
+    ['cerdo', 'El cochinito', 'Se revuelca en el lodo'],
+    ['conejo', 'El conejo', 'Orejas largas y brinca'],
+    ['rana', 'La rana', 'Salta y salta en el charco'],
+    ['pajaro', 'El pájaro', 'Canta desde temprano'],
+    ['pez', 'El pescado', 'Nada y nada sin cansarse'],
+    ['tortuga', 'La tortuga', 'Despacito pero llega'],
+    ['catarina', 'La catarina', 'Roja con sus puntitos'],
+    ['abeja', 'La abeja', 'Zumba y hace miel'],
+    ['caracol', 'El caracol', 'Lleva su casa en la espalda'],
+    ['rosa', 'La rosa', 'Bonita pero con espinas'],
+    ['girasol', 'El girasol', 'Siempre mirando al sol'],
+    ['cactus', 'El nopal', 'Con espinas y con tunas'],
+    ['arbol', 'El árbol', 'Da sombra y da frutos'],
+    ['sol', 'El sol', 'Calienta a todo el mundo'],
+    ['luna', 'La luna', 'Alumbra en la noche'],
+    ['estrella', 'La estrella', 'Brilla allá en lo alto'],
+    ['nube', 'La nube', 'Trae la lluvia'],
+    ['corazon', 'El corazón', 'No me extrañes, corazón'],
+    ['campana', 'La campana', 'Llama a misa los domingos'],
+    ['sombrero', 'El sombrero', 'Para cubrirse del sol'],
+    ['guitarra', 'La guitarra', 'Para la serenata'],
+    ['barco', 'El barco', 'Navega por el mar'],
+    ['paraguas', 'El paraguas', 'Que no te moje la lluvia'],
+    ['casa', 'La casa', 'Donde vive la familia'],
+    ['taza', 'El jarrito', 'Café de olla calientito'],
+    ['pastel', 'El pastel', 'Para las mañanitas'],
+    ['llave', 'La llave', 'Abre la puerta'],
+    ['bandera', 'La bandera', 'Ondea con el viento'],
+    ['zapato', 'El zapato', 'Bien boleado para la fiesta']
+  ];
+  var LINEAS = [];
+  (function () {
+    var i;
+    for (i = 0; i < 4; i++) { LINEAS.push([i * 4, i * 4 + 1, i * 4 + 2, i * 4 + 3]); LINEAS.push([i, i + 4, i + 8, i + 12]); }
+    LINEAS.push([0, 5, 10, 15]); LINEAS.push([3, 6, 9, 12]);
+  })();
+
+  var tablaEl = J.$('tabla'), mazo = [], salidas = [], tabla = [], marcada = [], els = [];
+  var timer = null, pausado = false, jugando = false, espera = 7000, cartaW = 100, ganadas = 0;
+  var g = J.cargar(CLAVE) || {};
+  ganadas = g.ganadas || 0; espera = g.espera || 7000;
+
+  // ---------- voz ----------
+  var voz = null;
+  function buscarVoz() {
+    if (!window.speechSynthesis) return;
+    var vs = window.speechSynthesis.getVoices() || [];
+    for (var i = 0; i < vs.length; i++) {
+      if (/es[-_]MX/i.test(vs[i].lang)) { voz = vs[i]; return; }
+      if (!voz && /^es/i.test(vs[i].lang)) voz = vs[i];
+    }
+  }
+  if (window.speechSynthesis) { buscarVoz(); window.speechSynthesis.onvoiceschanged = buscarVoz; }
+  function decir(txt) {
+    if (!J.sonido() || !window.speechSynthesis || !window.SpeechSynthesisUtterance) return;
+    try {
+      window.speechSynthesis.cancel();
+      var u = new window.SpeechSynthesisUtterance(txt);
+      u.lang = 'es-MX'; if (voz) u.voice = voz;
+      u.rate = 0.9;
+      window.speechSynthesis.speak(u);
+    } catch (e) {}
+  }
+
+  // ---------- cartas ----------
+  function htmlCarta(k, w, num) {
+    var c = CARTAS[k], h = Math.round(w * 1.3), nomH = Math.round(w * 0.24), d = Math.round(Math.min(w * 0.78, h - nomH - 18));
+    return (num ? '<div class="num">' + num + '</div>' : '') +
+      '<img class="dib" src="' + J.img(c[0]) + '" style="width:' + d + 'px;height:' + d + 'px;margin-top:' + Math.round((h - nomH - d) / 2) + 'px" alt="">' +
+      '<div class="nom" style="height:' + nomH + 'px;line-height:' + nomH + 'px;font-size:' + Math.round(nomH * 0.62) + 'px">' + c[1] + '</div>';
+  }
+
+  function nuevaPartida() {
+    var todas = [];
+    for (var i = 0; i < CARTAS.length; i++) todas.push(i);
+    J.barajar(todas);
+    tabla = todas.slice(0, 16);
+    mazo = J.barajar(todas.slice());
+    salidas = []; marcada = [];
+    for (i = 0; i < 16; i++) marcada.push(false);
+    pintarTabla();
+    J.$('grande').innerHTML = ''; J.$('verso').innerHTML = ''; J.$('salieron').innerHTML = '';
+    maquetar();
+  }
+
+  function pintarTabla() {
+    tablaEl.innerHTML = ''; els = [];
+    for (var i = 0; i < 16; i++) {
+      var e = document.createElement('div');
+      e.className = 'carta'; e.pos = i;
+      tablaEl.appendChild(e); els.push(e);
+    }
+  }
+  function ponerFrijol(i) {
+    var e = els[i], w = cartaW;
+    var f = document.createElement('img');
+    f.className = 'frijol'; f.src = J.img('r-frijol'); f.alt = '';
+    var t = Math.round(w * 0.62);
+    f.style.width = f.style.height = t + 'px';
+    f.style.left = Math.round((w - t) / 2 - 3) + 'px'; f.style.top = Math.round((w * 1.3 - t) / 2 - 12) + 'px';
+    e.appendChild(f);
+  }
+
+  function maquetar() {
+    var W = J.ancho(), H = J.alto() - 84, horizontal = W > H;
+    var tw, th, y;
+    if (horizontal) {
+      cartaW = Math.floor(Math.min((W * 0.6 - 40) / 4, (H - 30) / 4 / 1.3)) - 6;
+    } else {
+      cartaW = Math.floor(Math.min((W - 50) / 4, (H * 0.6 - 30) / 4 / 1.3)) - 6;
+    }
+    var ch = Math.round(cartaW * 1.3);
+    tw = (cartaW + 6) * 4 + 14; th = (ch + 6) * 4 + 14;
+    tablaEl.style.width = tw + 'px'; tablaEl.style.height = th + 'px';
+    for (var i = 0; i < els.length; i++) {
+      var e = els[i];
+      e.style.width = cartaW + 'px'; e.style.height = ch + 'px';
+      e.style.left = (7 + (i % 4) * (cartaW + 6)) + 'px'; e.style.top = (7 + Math.floor(i / 4) * (ch + 6)) + 'px';
+      e.innerHTML = htmlCarta(tabla[i], cartaW, 0);
+      if (marcada[i]) ponerFrijol(i);
+    }
+    var canta = J.$('canta'), gw;
+    if (horizontal) {
+      tablaEl.style.left = '16px'; tablaEl.style.top = (84 + Math.floor((H - th) / 2)) + 'px';
+      canta.style.left = (tw + 26) + 'px'; canta.style.width = (W - tw - 36) + 'px';
+      gw = Math.min(W - tw - 120, Math.floor((H - 300) / 1.3), 240);
+      canta.style.top = '100px';
+    } else {
+      gw = Math.min(200, Math.floor((H - th - 230) / 1.3));
+      canta.style.left = '10px'; canta.style.width = (W - 20) + 'px'; canta.style.top = '96px';
+      y = 96 + Math.round(gw * 1.3) + 170;
+      tablaEl.style.left = Math.floor((W - tw) / 2) + 'px'; tablaEl.style.top = Math.min(y, 84 + H - th - 8) + 'px';
+    }
+    var gr = J.$('grande');
+    gr.className = 'carta'; gr.style.position = 'relative'; gr.style.width = gw + 'px'; gr.style.height = Math.round(gw * 1.3) + 'px';
+    gr.style.display = salidas.length ? 'block' : 'none';
+    if (salidas.length) gr.innerHTML = htmlCarta(salidas[salidas.length - 1], gw, salidas.length);
+    gr.cartaW = gw;
+  }
+
+  function cantar() {
+    if (!jugando || pausado) return;
+    if (!mazo.length) { jugando = false; J.dialogo('Se acabaron las cartas', '¿Jugamos otra tabla?', [{ texto: 'Otra tabla', accion: empezar }]); return; }
+    var k = mazo.shift();
+    salidas.push(k);
+    var gr = J.$('grande'), gw = gr.cartaW || 200;
+    gr.style.display = 'block';
+    gr.innerHTML = htmlCarta(k, gw, salidas.length);
+    gr.className = 'carta'; gr.offsetWidth; gr.className = 'carta nueva';
+    J.$('verso').innerHTML = CARTAS[k][2];
+    var s = '';
+    for (var i = salidas.length - 2; i >= 0 && i >= salidas.length - 6; i--) s += '<img src="' + J.img(CARTAS[salidas[i]][0]) + '" alt="">';
+    J.$('salieron').innerHTML = s;
+    J.tono(520, 0.08);
+    decir(CARTAS[k][2] + '. ' + CARTAS[k][1] + '.');
+    J.$('info').innerHTML = 'Han salido ' + salidas.length + ' cartas &nbsp; Loterías: ' + ganadas;
+    timer = setTimeout(cantar, espera);
+  }
+
+  function revisar() {
+    for (var l = 0; l < LINEAS.length; l++) {
+      var ok = true;
+      for (var k = 0; k < 4; k++) if (!marcada[LINEAS[l][k]]) { ok = false; break; }
+      if (ok) return LINEAS[l];
+    }
+    return null;
+  }
+
+  function tocar(i) {
+    if (!jugando || marcada[i]) return;
+    if (salidas.indexOf(tabla[i]) < 0) { J.tono(220, 0.12); J.aviso('Esa todavía no sale'); return; }
+    marcada[i] = true; ponerFrijol(i);
+    J.tono(700, 0.07, 'triangle');
+    var linea = revisar();
+    if (linea) {
+      jugando = false; clearTimeout(timer);
+      for (var k = 0; k < 4; k++) els[linea[k]].className = 'carta gana';
+      ganadas++; J.guardar(CLAVE, { ganadas: ganadas, espera: espera });
+      decir('¡Lotería!');
+      setTimeout(function () {
+        J.dialogo('¡Lotería! 🎉', 'Llenaste una línea con ' + salidas.length + ' cartas cantadas.', [{ texto: 'Otra tabla', accion: empezar }]);
+      }, 700);
+    }
+  }
+
+  function empezar() {
+    clearTimeout(timer);
+    J.$('inicio').style.display = 'none';
+    tablaEl.style.visibility = J.$('canta').style.visibility = 'visible';
+    nuevaPartida();
+    jugando = true; pausado = false; J.$('pausa').innerHTML = 'Pausa';
+    decir('¡Corre y se va!');
+    timer = setTimeout(cantar, 1500);
+  }
+
+  J.toque(tablaEl, function (x, y, obj) { var e = J.subir(obj, 'pos', tablaEl); if (e) tocar(e.pos); });
+  J.$('empezar').onclick = empezar;
+  J.$('pausa').onclick = function () {
+    if (!jugando) return;
+    pausado = !pausado;
+    this.innerHTML = pausado ? 'Seguir' : 'Pausa';
+    clearTimeout(timer);
+    if (!pausado) timer = setTimeout(cantar, 800);
+  };
+  function textoLento() { J.$('lento').innerHTML = espera >= 10000 ? 'M&aacute;s r&aacute;pido' : 'M&aacute;s despacio'; }
+  J.$('lento').onclick = function () {
+    espera = espera >= 10000 ? 7000 : 11000;
+    textoLento(); J.guardar(CLAVE, { ganadas: ganadas, espera: espera });
+    J.aviso(espera >= 10000 ? 'Más despacio' : 'Más rápido');
+  };
+
+  J.iniciarBarra(function () { if (window.speechSynthesis) window.speechSynthesis.cancel(); });
+  textoLento();
+  J.$('info').innerHTML = 'Loterías: ' + ganadas;
+  tablaEl.style.visibility = J.$('canta').style.visibility = 'hidden';
+  nuevaPartida();
+  J.alRedimensionar(maquetar);
+})();
+</script>
+</body>
+</html>

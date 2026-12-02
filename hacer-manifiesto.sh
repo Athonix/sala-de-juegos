@@ -9,6 +9,7 @@ cd "$(dirname "$0")"
   echo "CACHE:"
   ls *.html *.css *.js | sort
   ls iconos/*.png | sort
+  ls img/*.png | sort
   echo ""
   echo "NETWORK:"
   echo "*"

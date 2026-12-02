@@ -10,7 +10,8 @@
 <title>Ordena las letras</title>
 <link rel="stylesheet" href="comun.css">
 <style>
-  #dibujo { position: absolute; left: 0; right: 0; top: 96px; text-align: center; font-size: 110px; line-height: 130px; }
+  #dibujo { position: absolute; left: 0; right: 0; top: 96px; height: 130px; text-align: center; }
+  #dibujo img { height: 100%; width: auto; display: inline-block; }
   #pista { position: absolute; left: 0; right: 0; top: 232px; text-align: center; font-size: 26px; color: #7a6650; }
   .fila { position: absolute; left: 0; right: 0; text-align: center; font-size: 0; }
   .ficha { display: inline-block; margin: 6px; border-radius: 14px; text-align: center; font-weight: 800; color: #3b2f22; vertical-align: top; }
@@ -44,20 +45,23 @@
   var CLAVE = 'abuela-ordena-v1';
   // [palabra, dibujo, pista]
   var LISTA = [
-    ['GATO', '🐱', 'Un animal de la casa'], ['PERRO', '🐶', 'Un animal de la casa'], ['VACA', '🐮', 'Da leche'], ['CERDO', '🐷', 'Animal de granja'],
-    ['POLLO', '🐔', 'Animal de granja'], ['CONEJO', '🐰', 'Tiene orejas largas'], ['RATON', '🐭', 'Le gusta el queso'], ['CABALLO', '🐴', 'Se monta'],
-    ['TORTUGA', '🐢', 'Lleva su casa a cuestas'], ['PESCADO', '🐟', 'Vive en el agua'], ['ABEJA', '🐝', 'Hace miel'], ['CARACOL', '🐌', 'Anda muy despacio'],
-    ['MANZANA', '🍎', 'Una fruta'], ['PLATANO', '🍌', 'Una fruta'], ['UVAS', '🍇', 'Una fruta'], ['SANDIA', '🍉', 'Una fruta'], ['FRESA', '🍓', 'Una fruta'],
-    ['LIMON', '🍋', 'Una fruta'], ['CEREZA', '🍒', 'Una fruta'], ['PERA', '🍐', 'Una fruta'], ['DURAZNO', '🍑', 'Una fruta'], ['ELOTE', '🌽', 'Se come asado o en esquite'],
-    ['TOMATE', '🍅', 'Va en la salsa'], ['QUESO', '🧀', 'Se derrite en la quesadilla'], ['PAN', '🍞', 'Se compra en la panadería'], ['MIEL', '🍯', 'La hacen las abejas'],
-    ['CAFE', '☕', 'Se toma en la mañana'], ['PASTEL', '🎂', 'Para los cumpleaños'], ['GALLETA', '🍪', 'Dulce para el café'], ['DULCE', '🍬', 'Golosina'],
-    ['SOL', '🌞', 'Sale en la mañana'], ['LUNA', '🌙', 'Sale en la noche'], ['ESTRELLA', '⭐', 'Brilla en el cielo'], ['NUBE', '☁️', 'Trae la lluvia'],
-    ['FLOR', '🌸', 'Crece en el jardín'], ['ARBOL', '🌳', 'Da sombra'], ['ROSA', '🌹', 'Una flor con espinas'], ['GIRASOL', '🌻', 'Una flor amarilla'],
-    ['CASA', '🏠', 'Donde vivimos'], ['CARRO', '🚗', 'Sirve para viajar'], ['CAMION', '🚌', 'Transporte público'], ['AVION', '✈️', 'Vuela por el cielo'],
-    ['BARCO', '⛵', 'Navega en el mar'], ['RELOJ', '⌚', 'Da la hora'], ['LLAVE', '🔑', 'Abre la puerta'], ['LIBRO', '📖', 'Se lee'],
-    ['CARTA', '✉️', 'Se manda por correo'], ['REGALO', '🎁', 'Se da con cariño'], ['GLOBO', '🎈', 'Se infla'], ['MUSICA', '🎵', 'Se escucha y se baila'],
-    ['CORAZON', '❤️', 'Late en el pecho'], ['ZAPATO', '👞', 'Se pone en el pie'], ['VESTIDO', '👗', 'Ropa elegante'], ['SOMBRERO', '👒', 'Protege del sol'],
-    ['GUITARRA', '🎸', 'Instrumento de cuerdas'], ['TELEFONO', '📞', 'Para llamar a la familia'], ['PARAGUAS', '☂️', 'Para la lluvia'], ['CAMPANA', '🔔', 'Suena en la iglesia']
+    ['GATO', 'gato', 'Un animal de la casa'], ['PERRO', 'perro', 'Un animal de la casa'], ['VACA', 'vaca', 'Da leche'], ['CERDO', 'cerdo', 'Animal de granja'],
+    ['GALLINA', 'gallina', 'Pone huevos'], ['CONEJO', 'conejo', 'Tiene orejas largas'], ['RATON', 'raton', 'Le gusta el queso'], ['PAJARO', 'pajaro', 'Canta en el árbol'],
+    ['TORTUGA', 'tortuga', 'Lleva su casa a cuestas'], ['PESCADO', 'pez', 'Vive en el agua'], ['ABEJA', 'abeja', 'Hace miel'], ['CARACOL', 'caracol', 'Anda muy despacio'],
+    ['RANA', 'rana', 'Salta y croa'], ['CATARINA', 'catarina', 'Roja con puntitos negros'], ['MANZANA', 'r-manzana', 'Una fruta'], ['PLATANO', 'platano', 'Una fruta'],
+    ['UVAS', 'r-uva', 'Una fruta'], ['SANDIA', 'r-sandia', 'Una fruta'], ['FRESA', 'fresa', 'Una fruta'], ['LIMON', 'r-limon', 'Una fruta'],
+    ['CEREZA', 'cereza', 'Una fruta'], ['PERA', 'r-pera', 'Una fruta'], ['DURAZNO', 'durazno', 'Una fruta'], ['NARANJA', 'r-naranja', 'Se hace jugo con ella'],
+    ['PIÑA', 'pina', 'Fruta con corona'], ['ELOTE', 'elote', 'Se come asado o en esquite'], ['JITOMATE', 'jitomate', 'Va en la salsa'], ['QUESO', 'queso', 'Se derrite en la quesadilla'],
+    ['PAN', 'pan', 'Se compra en la panadería'], ['MIEL', 'miel', 'La hacen las abejas'], ['TAZA', 'taza', 'Para el café'], ['PASTEL', 'pastel', 'Para los cumpleaños'],
+    ['GALLETA', 'galleta', 'Dulce para el café'], ['DULCE', 'dulce', 'Golosina'], ['HONGO', 'hongo', 'Crece en el bosque'], ['SOL', 'sol', 'Sale en la mañana'],
+    ['LUNA', 'luna', 'Sale en la noche'], ['ESTRELLA', 'estrella', 'Brilla en el cielo'], ['NUBE', 'nube', 'Trae la lluvia'], ['FLOR', 'flor', 'Crece en el jardín'],
+    ['ARBOL', 'arbol', 'Da sombra'], ['ROSA', 'rosa', 'Una flor con espinas'], ['GIRASOL', 'girasol', 'Una flor amarilla'], ['TULIPAN', 'tulipan', 'Flor de muchos colores'],
+    ['CACTUS', 'cactus', 'Tiene espinas'], ['CASA', 'casa', 'Donde vivimos'], ['CARRO', 'coche', 'Sirve para viajar'], ['CAMION', 'camion', 'Lleva carga'],
+    ['AVION', 'avion', 'Vuela por el cielo'], ['BARCO', 'barco', 'Navega en el mar'], ['LLAVE', 'llave', 'Abre la puerta'], ['LIBRO', 'libro', 'Se lee'],
+    ['DADO', 'dado', 'Tiene seis caras'], ['CARTA', 'sobre', 'Se manda por correo'], ['REGALO', 'regalo', 'Se da con cariño'], ['GLOBO', 'globo', 'Se infla'],
+    ['MUSICA', 'nota', 'Se escucha y se baila'], ['CORAZON', 'corazon', 'Late en el pecho'], ['ZAPATO', 'zapato', 'Se pone en el pie'], ['VESTIDO', 'vestido', 'Ropa elegante'],
+    ['SOMBRERO', 'sombrero', 'Protege del sol'], ['GUITARRA', 'guitarra', 'Instrumento de cuerdas'], ['TELEFONO', 'telefono', 'Para llamar a la familia'], ['PARAGUAS', 'paraguas', 'Para la lluvia'],
+    ['CAMPANA', 'campana', 'Suena en la iglesia']
   ];
   var arriba = J.$('arriba'), abajo = J.$('abajo');
   var actual = null, letras = [], puestas = [], fin = false, ayudas = 0;
@@ -73,8 +77,8 @@
     J.$('botones').style.top = (y + esp * 2.4 + 2 * (t + 12) + 10) + 'px';
     var fs = arriba.childNodes.length ? [].slice.call(arriba.childNodes).concat([].slice.call(abajo.childNodes)) : [];
     for (var k = 0; k < fs.length; k++) { fs[k].style.width = fs[k].style.height = fs[k].style.lineHeight = t + 'px'; fs[k].style.fontSize = Math.floor(t * 0.6) + 'px'; }
-    var d = Math.min(110, H / 7);
-    J.$('dibujo').style.fontSize = d + 'px';
+    var d = Math.min(130, Math.floor(H / 6));
+    J.$('dibujo').style.height = d + 'px';
   }
   function pintar() {
     arriba.innerHTML = ''; abajo.innerHTML = '';
@@ -105,7 +109,7 @@
     do { J.barajar(letras); } while (letras.join('') === actual[0] && letras.length > 1);
     puestas = []; fin = false; ayudas = 0;
     arriba.className = 'fila';
-    J.$('dibujo').innerHTML = actual[1];
+    J.$('dibujo').innerHTML = J.dibujo(actual[1], 'x');
     J.$('pista').innerHTML = actual[2];
     pintar();
   }

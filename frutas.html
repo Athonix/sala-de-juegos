@@ -8,227 +8,144 @@
 <meta name="apple-mobile-web-app-title" content="Frutas">
 <link rel="apple-touch-icon" href="iconos/frutas.png">
 <title>Frutas</title>
+<link rel="stylesheet" href="comun.css">
 <style>
-  * { -webkit-box-sizing: border-box; box-sizing: border-box; margin: 0; padding: 0; }
-  html, body { height: 100%; overflow: hidden; }
-  body {
-    background: #f4ecdd;
-    color: #3b2f22;
-    font-family: -apple-system, "Helvetica Neue", Helvetica, Arial, sans-serif;
-    -webkit-user-select: none; user-select: none;
-    -webkit-touch-callout: none;
-    -webkit-tap-highlight-color: rgba(0,0,0,0);
-  }
-  #barra {
-    position: absolute; left: 0; right: 0; top: 0;
-    height: 92px; padding: 14px 18px 0 18px;
-  }
-  .btn {
-    display: inline-block; border: 0; border-radius: 14px;
-    background: #3d5a36; color: #fff; font-size: 22px; font-weight: 600;
-    padding: 14px 22px; font-family: inherit;
-  }
-  .btn.claro { background: #e3d5bc; color: #3b2f22; }
-  #volver { position: absolute; left: 18px; top: 16px; }
-  #sonido { position: absolute; right: 18px; top: 16px; min-width: 64px; text-align: center; }
-  #datos { text-align: center; padding-top: 4px; }
-  #nivel { font-size: 24px; font-weight: 700; }
-  #meta { font-size: 20px; margin-top: 4px; }
+  #barra { height: 104px; }
   #progreso {
-    width: 46%; height: 14px; margin: 8px auto 0 auto;
-    background: #e3d5bc; border-radius: 7px; overflow: hidden;
+    width: 300px; height: 16px; margin: 6px auto 0 auto;
+    background: #fffaf0; border-radius: 8px; overflow: hidden; border: 2px solid #3a2a1f;
   }
-  #progreso div { height: 100%; width: 0; background: #d9822b; -webkit-transition: width 0.4s; transition: width 0.4s; }
-  #tablero {
-    position: absolute; background: #b9824c; border-radius: 18px;
-  }
-  .casilla { position: absolute; border-radius: 8px; }
-  .casilla.a { background: #f6e8cc; }
-  .casilla.b { background: #ecd9b4; }
+  #progreso div { height: 100%; width: 0; background: #7fb069; -webkit-transition: width 0.4s; transition: width 0.4s; }
+  #tablero { position: absolute; background: #b9824c; border-radius: 22px; border: 4px solid #3a2a1f; box-shadow: 0 7px 0 rgba(58,42,31,0.25); }
+  .casilla { position: absolute; border-radius: 10px; }
+  .casilla.a { background: #f8ecd2; }
+  .casilla.b { background: #efdcb8; }
   .ficha {
-    position: absolute; left: 0; top: 0; text-align: center;
+    position: absolute; left: 0; top: 0;
     -webkit-transition: -webkit-transform 0.22s ease-out, opacity 0.2s;
     transition: transform 0.22s ease-out, opacity 0.2s;
     border-radius: 12px;
   }
-  .ficha.sel { background: rgba(255,255,255,0.75); box-shadow: 0 0 0 4px #d9822b inset; }
-  .ficha.pista { -webkit-animation: latido 0.9s ease-in-out infinite; animation: latido 0.9s ease-in-out infinite; }
-  @-webkit-keyframes latido { 0%,100% { opacity: 1; } 50% { opacity: 0.35; } }
-  @keyframes latido { 0%,100% { opacity: 1; } 50% { opacity: 0.35; } }
-  #movs {
-    position: absolute; left: 0; right: 0; bottom: 10px; text-align: center; font-size: 22px;
+  .ficha img { position: absolute; left: 5%; top: 5%; width: 90%; height: 90%; pointer-events: none; }
+  .ficha.sel { background: rgba(255,255,255,0.85); box-shadow: 0 0 0 5px #d8573a inset; }
+  .ficha.pista img { -webkit-animation: latido 0.8s ease-in-out infinite; animation: latido 0.8s ease-in-out infinite; }
+  @-webkit-keyframes latido { 0%,100% { -webkit-transform: scale(1); } 50% { -webkit-transform: scale(0.78); } }
+  @keyframes latido { 0%,100% { transform: scale(1); } 50% { transform: scale(0.78); } }
+  #movs { position: absolute; left: 0; right: 0; bottom: 12px; text-align: center; font-size: 24px; font-weight: 600; }
+  #movs b { font-size: 34px; font-weight: 800; color: #d8573a; }
+  .mas {
+    position: absolute; font-size: 30px; font-weight: 800; color: #fff; pointer-events: none; z-index: 40;
+    text-shadow: 0 2px 0 #3a2a1f, 0 -2px 0 #3a2a1f, 2px 0 0 #3a2a1f, -2px 0 0 #3a2a1f;
+    -webkit-transition: -webkit-transform 0.8s ease-out, opacity 0.8s; transition: transform 0.8s ease-out, opacity 0.8s;
   }
-  #movs b { font-size: 30px; }
-  #aviso {
-    position: absolute; left: 0; right: 0; text-align: center;
-    font-size: 44px; font-weight: 800; color: #d9822b;
-    text-shadow: 0 2px 0 #fff;
-    opacity: 0; -webkit-transition: opacity 0.3s; transition: opacity 0.3s;
-    pointer-events: none;
-  }
-  #capa {
-    position: absolute; left: 0; top: 0; right: 0; bottom: 0;
-    background: rgba(59,47,34,0.55); display: none;
-  }
-  #caja {
-    position: absolute; left: 50%; top: 50%; width: 520px; margin-left: -260px; margin-top: -170px;
-    background: #fffaf0; border-radius: 24px; padding: 34px 30px; text-align: center;
-  }
-  #caja h2 { font-size: 36px; margin-bottom: 12px; }
-  #caja p { font-size: 24px; margin-bottom: 26px; line-height: 1.35; }
-  #caja .btn { font-size: 26px; padding: 18px 34px; }
-  @media (max-width: 560px) { #caja { width: 92%; left: 4%; margin-left: 0; } }
 </style>
 </head>
 <body>
 <div id="barra">
-  <button id="volver" class="btn claro">&#8592; Inicio</button>
-  <button id="sonido" class="btn claro">&#128264;</button>
-  <div id="datos">
-    <div id="nivel">Nivel 1</div>
-    <div id="meta">0 de 300 puntos</div>
-    <div id="progreso"><div></div></div>
-  </div>
+  <button id="volver"></button>
+  <button id="sonido"></button>
+  <div id="titulo">Nivel 1</div>
+  <div id="info">0 de 400 puntos</div>
+  <div id="progreso"><div></div></div>
 </div>
 <div id="tablero"></div>
 <div id="aviso"></div>
 <div id="movs">Te quedan <b id="nmovs">25</b> movimientos</div>
-<div id="capa"><div id="caja"><h2 id="ctitulo"></h2><p id="ctexto"></p><button id="cboton" class="btn"></button></div></div>
+<div id="capa"><div id="caja"><h2 id="ctitulo"></h2><p id="ctexto"></p><div id="cbotones"></div></div></div>
 <script src="comun.js"></script>
 <script>
 (function () {
   'use strict';
 
-  var FRUTAS = ['🍎', '🍊', '🍋', '🍇', '🍉', '🍓'];
+  // Frutas realistas en PNG (img/r-*.png). En iOS 9 los emojis grandes salen diminutos,
+  // por eso no se usan emojis aquí.
+  var FRUTAS = ['r-manzana', 'r-naranja', 'r-limon', 'r-pera', 'r-uva', 'r-sandia'];
   var N = 8;
-  var CLAVE = 'abuela-frutas-v1';
+  var CLAVE = 'abuela-frutas-v2';      // clave nueva: lo guardado por la versión con el error no se usa
+  var BORDE = 8;
 
-  var tablero = document.getElementById('tablero');
-  var aviso = document.getElementById('aviso');
-  var capa = document.getElementById('capa');
-
-  var tam = 60;          // tamaño de una casilla en px
-  var grid = [];         // grid[f][c] = { t: tipo, el: elemento }
-  var ocupado = false;
-  var elegido = null;    // {f, c}
+  var tablero = J.$('tablero');
+  var tam = 60;
+  var grid = [];
+  var ocupado = false, ocupadoDesde = 0;
+  var elegido = null;
   var nivel = 1, puntos = 0, movs = 25, puntosMov = 0;
-  var sonidoOn = true;
-  var timerPista = null;
-  var pistaEls = [];
+  var timerPista = null, pistaEls = [];
+
+  function ponerOcupado(v) { ocupado = v; ocupadoDesde = v ? new Date().getTime() : 0; }
 
   // ---------- guardado ----------
   function guardar() {
-    try {
-      var tipos = [];
-      for (var f = 0; f < N; f++) {
-        var fila = [];
-        for (var c = 0; c < N; c++) fila.push(grid[f][c].t);
-        tipos.push(fila);
-      }
-      localStorage.setItem(CLAVE, JSON.stringify({ nivel: nivel, puntos: puntos, movs: movs, tipos: tipos, sonido: sonidoOn }));
-    } catch (e) {}
-  }
-  function cargar() {
-    try { return JSON.parse(localStorage.getItem(CLAVE)); } catch (e) { return null; }
+    var tipos = [];
+    for (var f = 0; f < N; f++) {
+      var fila = [];
+      for (var c = 0; c < N; c++) fila.push(grid[f] && grid[f][c] ? grid[f][c].t : 0);
+      tipos.push(fila);
+    }
+    J.guardar(CLAVE, { nivel: nivel, puntos: puntos, movs: movs, tipos: tipos });
   }
 
-  // ---------- niveles ----------
   function metaDe(n) { return 400 + (n - 1) * 120; }
   function movsDe(n) { return n < 4 ? 25 : 22; }
 
-  // ---------- sonido ----------
-  var Ctx = window.AudioContext || window.webkitAudioContext;
-  var audio = null;
-  function desbloquearAudio() {
-    if (audio || !Ctx) return;
-    try {
-      audio = new Ctx();
-      var b = audio.createBuffer(1, 1, 22050);
-      var s = audio.createBufferSource();
-      s.buffer = b; s.connect(audio.destination); s.start(0);
-    } catch (e) { audio = null; }
-  }
-  function pop(cadena) {
-    if (!sonidoOn || !audio) return;
-    try {
-      var t = audio.currentTime;
-      var o = audio.createOscillator();
-      var g = audio.createGain();
-      o.type = 'sine';
-      o.frequency.setValueAtTime(440 + cadena * 110, t);
-      o.frequency.exponentialRampToValueAtTime(880 + cadena * 110, t + 0.12);
-      g.gain.setValueAtTime(0.18, t);
-      g.gain.exponentialRampToValueAtTime(0.001, t + 0.2);
-      o.connect(g); g.connect(audio.destination);
-      o.start(t); o.stop(t + 0.22);
-    } catch (e) {}
-  }
-
   // ---------- dibujo ----------
-  function posicion(el, f, c) {
+  function posicion(el, f, c, escala) {
     var x = c * tam, y = f * tam;
-    el.style.webkitTransform = 'translate3d(' + x + 'px,' + y + 'px,0)';
-    el.style.transform = 'translate3d(' + x + 'px,' + y + 'px,0)';
+    var t = 'translate3d(' + x + 'px,' + y + 'px,0)' + (escala ? ' scale(' + escala + ')' : '');
+    el.style.webkitTransform = t; el.style.transform = t;
   }
   function crearFicha(t) {
     var el = document.createElement('div');
     el.className = 'ficha';
-    el.innerHTML = FRUTAS[t];
-    medirFicha(el);
+    el.innerHTML = '<img src="' + J.img(FRUTAS[t]) + '" alt="">';
+    medir(el);
+    el.style.marginLeft = BORDE + 'px'; el.style.marginTop = BORDE + 'px';
     tablero.appendChild(el);
     return el;
   }
-  function medirFicha(el) {
-    el.style.width = tam + 'px';
-    el.style.height = tam + 'px';
-    el.style.lineHeight = tam + 'px';
-    el.style.fontSize = Math.floor(tam * 0.84) + 'px';
+  function medir(el) {
+    el.style.width = tam + 'px'; el.style.height = tam + 'px';
+    el.style.lineHeight = tam + 'px'; el.style.fontSize = Math.floor(tam * 0.84) + 'px';
   }
+  function sinAnimar(el) { el.style.webkitTransition = 'none'; el.style.transition = 'none'; }
+  function conAnimar(el) { el.style.webkitTransition = ''; el.style.transition = ''; }
 
   function maquetar() {
-    var w = window.innerWidth || document.documentElement.clientWidth || 1024;
-    var h = window.innerHeight || document.documentElement.clientHeight || 768;
-    var libreAlto = h - 92 - 52;
-    var lado = Math.min(w - 24, libreAlto - 4);
-    tam = Math.max(40, Math.floor((lado - 16) / N));
-    var total = tam * N + 16;
-    tablero.style.width = total + 'px';
-    tablero.style.height = total + 'px';
-    tablero.style.left = Math.floor((w - total) / 2) + 'px';
-    var top = 92 + Math.floor((libreAlto - total) / 2);
+    var w = J.ancho(), h = J.alto();
+    var arriba = 112, abajo = 54;
+    var libre = h - arriba - abajo;
+    var lado = Math.min(w - 24, libre - 8);
+    tam = Math.max(40, Math.floor((lado - 2 * BORDE - 8) / N));
+    var total = tam * N + 2 * BORDE;
+    tablero.style.width = (total + 8) + 'px';
+    tablero.style.height = (total + 8) + 'px';
+    tablero.style.left = Math.floor((w - total - 8) / 2) + 'px';
+    var top = arriba + Math.floor((libre - total - 8) / 2);
     tablero.style.top = top + 'px';
-    tablero.style.padding = '8px';
-    aviso.style.top = (top + total / 2 - 30) + 'px';
+    J.$('aviso').style.top = (top + total / 2 - 30) + 'px';
 
-    var casillas = tablero.querySelectorAll('.casilla');
-    for (var i = 0; i < casillas.length; i++) tablero.removeChild(casillas[i]);
+    var viejas = tablero.querySelectorAll('.casilla');
+    for (var i = 0; i < viejas.length; i++) tablero.removeChild(viejas[i]);
     var frag = document.createDocumentFragment();
     for (var f = 0; f < N; f++) {
       for (var c = 0; c < N; c++) {
         var d = document.createElement('div');
         d.className = 'casilla ' + ((f + c) % 2 ? 'b' : 'a');
-        d.style.width = (tam - 4) + 'px';
-        d.style.height = (tam - 4) + 'px';
-        d.style.left = (8 + c * tam + 2) + 'px';
-        d.style.top = (8 + f * tam + 2) + 'px';
+        d.style.width = (tam - 4) + 'px'; d.style.height = (tam - 4) + 'px';
+        d.style.left = (BORDE + c * tam + 2) + 'px'; d.style.top = (BORDE + f * tam + 2) + 'px';
         frag.appendChild(d);
       }
     }
     tablero.insertBefore(frag, tablero.firstChild);
-
     for (f = 0; f < grid.length; f++) {
       for (c = 0; c < N; c++) {
         var celda = grid[f][c];
         if (celda && celda.el) {
-          celda.el.style.webkitTransition = 'none';
-          celda.el.style.transition = 'none';
-          medirFicha(celda.el);
-          celda.el.style.marginLeft = '8px';
-          celda.el.style.marginTop = '8px';
+          sinAnimar(celda.el);
+          medir(celda.el);
           posicion(celda.el, f, c);
           celda.el.offsetWidth;
-          celda.el.style.webkitTransition = '';
-          celda.el.style.transition = '';
+          conAnimar(celda.el);
         }
       }
     }
@@ -237,15 +154,10 @@
   // ---------- lógica ----------
   function azar() { return Math.floor(Math.random() * FRUTAS.length); }
 
-  function tiposVacios() {
-    var t = [];
-    for (var f = 0; f < N; f++) { t.push([]); for (var c = 0; c < N; c++) t[f].push(-1); }
-    return t;
-  }
-
+  // OJO: «vacío» es null, nunca -1 (el -1 cuenta como verdadero y causó el error de versiones viejas)
   function hayLineaEn(t, f, c) {
     var v = t[f][c];
-    if (v < 0) return false;
+    if (v === null) return false;
     var n = 1, i;
     for (i = c - 1; i >= 0 && t[f][i] === v; i--) n++;
     for (i = c + 1; i < N && t[f][i] === v; i++) n++;
@@ -255,13 +167,11 @@
     for (i = f + 1; i < N && t[i][c] === v; i++) n++;
     return n >= 3;
   }
-
   function tiposActuales() {
     var t = [];
-    for (var f = 0; f < N; f++) { t.push([]); for (var c = 0; c < N; c++) t[f].push(grid[f][c] ? grid[f][c].t : -1); }
+    for (var f = 0; f < N; f++) { t.push([]); for (var c = 0; c < N; c++) t[f].push(grid[f][c] ? grid[f][c].t : null); }
     return t;
   }
-
   function buscarJugada(t) {
     for (var f = 0; f < N; f++) {
       for (var c = 0; c < N; c++) {
@@ -278,19 +188,16 @@
     }
     return null;
   }
-
   function tableroNuevo() {
     var t;
     do {
-      t = tiposVacios();
-      for (var f = 0; f < N; f++) {
-        for (var c = 0; c < N; c++) {
-          do { t[f][c] = azar(); } while (hayLineaEn(t, f, c));
-        }
-      }
+      t = [];
+      for (var f = 0; f < N; f++) { t.push([]); for (var c = 0; c < N; c++) t[f].push(null); }
+      for (f = 0; f < N; f++) for (c = 0; c < N; c++) { do { t[f][c] = azar(); } while (hayLineaEn(t, f, c)); }
     } while (!buscarJugada(t));
     return t;
   }
+  function tipoValido(v) { return typeof v === 'number' && v >= 0 && v < FRUTAS.length && Math.floor(v) === v; }
 
   function ponerTablero(t) {
     var fichas = tablero.querySelectorAll('.ficha');
@@ -300,24 +207,19 @@
       grid.push([]);
       for (var c = 0; c < N; c++) {
         var el = crearFicha(t[f][c]);
-        el.style.webkitTransition = 'none'; el.style.transition = 'none';
-        el.style.marginLeft = '8px';
-        el.style.marginTop = '8px';
+        sinAnimar(el);
         posicion(el, f, c);
         grid[f].push({ t: t[f][c], el: el });
       }
     }
-    tablero.offsetWidth;   // aplica las posiciones y luego vuelve a activar la animación
-    for (f = 0; f < N; f++) for (c = 0; c < N; c++) { grid[f][c].el.style.webkitTransition = ''; grid[f][c].el.style.transition = ''; }
+    tablero.offsetWidth;
+    for (f = 0; f < N; f++) for (c = 0; c < N; c++) conAnimar(grid[f][c].el);
   }
-  function tipoValido(v) { return typeof v === 'number' && v >= 0 && v < FRUTAS.length && Math.floor(v) === v; }
 
+  // devuelve una marca con 1 en las casillas que forman línea, o null si no hay
   function buscarLineas() {
-    // marca empieza en 0 (no quitar). Antes usaba tiposVacios(), que llena con -1,
-    // y como -1 cuenta como «sí», se borraba el tablero entero en cada jugada.
-    var marca = [];
-    for (var k = 0; k < N; k++) marca.push([0, 0, 0, 0, 0, 0, 0, 0]);
-    var hay = false, f, c, i, n, v;
+    var marca = [], hay = false, f, c, i, n, v;
+    for (f = 0; f < N; f++) { marca.push([]); for (c = 0; c < N; c++) marca[f].push(0); }
     for (f = 0; f < N; f++) {
       c = 0;
       while (c < N) {
@@ -339,49 +241,57 @@
     return hay ? marca : null;
   }
 
-  var FRASES = ['', '', '¡Bien!', '¡Muy bien!', '¡Excelente!', '¡Increíble!'];
-  function mostrarAviso(txt) {
-    aviso.innerHTML = txt;
-    aviso.style.opacity = '1';
-    setTimeout(function () { aviso.style.opacity = '0'; }, 900);
+  function puntosFlotantes(cant, f, c) {
+    var r = tablero.getBoundingClientRect();
+    var d = document.createElement('div');
+    d.className = 'mas';
+    d.innerHTML = '+' + cant;
+    d.style.left = (r.left + BORDE + c * tam + tam / 2 - 24) + 'px';
+    d.style.top = (r.top + BORDE + f * tam) + 'px';
+    document.body.appendChild(d);
+    d.offsetWidth;
+    d.style.webkitTransform = 'translate3d(0,-60px,0)'; d.style.transform = 'translate3d(0,-60px,0)';
+    d.style.opacity = '0';
+    setTimeout(function () { if (d.parentNode) d.parentNode.removeChild(d); }, 900);
   }
 
+  var FRASES = ['', '', '&iexcl;Bien!', '&iexcl;Muy bien!', '&iexcl;Excelente!', '&iexcl;Incre&iacute;ble!'];
+
   function resolver(cadena) {
-    var marca = cadena > 12 ? null : buscarLineas();
+    var marca = cadena > 10 ? null : buscarLineas();
     if (!marca) {
-      ocupado = false;
+      ponerOcupado(false);
       guardar();
       if (revisarFin()) return;
       if (!buscarJugada(tiposActuales())) revolver();
       else programarPista();
       return;
     }
-    var cuenta = 0, f, c;
+    var cuenta = 0, sf = 0, sc = 0, f, c;
     for (f = 0; f < N; f++) {
       for (c = 0; c < N; c++) {
         if (marca[f][c]) {
-          cuenta++;
+          cuenta++; sf += f; sc += c;
           var el = grid[f][c].el;
           el.style.opacity = '0';
-          var x = c * tam, y = f * tam;
-          el.style.webkitTransform = 'translate3d(' + x + 'px,' + y + 'px,0) scale(0.3)';
-          el.style.transform = 'translate3d(' + x + 'px,' + y + 'px,0) scale(0.3)';
+          posicion(el, f, c, 1.4);
           grid[f][c] = null;
           (function (e) { setTimeout(function () { if (e.parentNode) e.parentNode.removeChild(e); }, 260); })(el);
         }
       }
     }
-    pop(cadena);
+    J.tono(520 + cadena * 110, 0.16);
     var gana = cuenta * (10 + (Math.min(cadena, 5) - 1) * 5);
-    puntosMov += gana;
+    // tope: una sola jugada nunca da más de la mitad de la meta
     var tope = Math.floor(metaDe(nivel) / 2);
-    if (puntosMov > tope) { gana = Math.max(0, gana - (puntosMov - tope)); puntosMov = tope; }
+    if (puntosMov + gana > tope) gana = Math.max(0, tope - puntosMov);
+    puntosMov += gana;
     puntos += gana;
-    if (cuenta >= 5 || cadena >= 2) mostrarAviso(FRASES[Math.min(cadena + (cuenta >= 5 ? 2 : 1), 5)]);
+    if (gana > 0) puntosFlotantes(gana, Math.round(sf / cuenta), Math.round(sc / cuenta));
+    if (cuenta >= 5 || cadena >= 2) J.aviso(FRASES[Math.min(cadena + (cuenta >= 5 ? 2 : 1), 5)]);
     pintarDatos();
 
     setTimeout(function () {
-      // caer
       for (c = 0; c < N; c++) {
         var abajo = N - 1;
         for (f = N - 1; f >= 0; f--) {
@@ -394,10 +304,7 @@
         for (f = abajo; f >= 0; f--) {
           var t = azar();
           var el2 = crearFicha(t);
-          el2.style.marginLeft = '8px';
-          el2.style.marginTop = '8px';
-          el2.style.webkitTransition = 'none';
-          el2.style.transition = 'none';
+          sinAnimar(el2);
           posicion(el2, f - nuevos, c);
           el2.nueva = true;
           grid[f][c] = { t: t, el: el2 };
@@ -407,12 +314,7 @@
       for (c = 0; c < N; c++) {
         for (f = 0; f < N; f++) {
           var e3 = grid[f][c].el;
-          if (e3.nueva) {
-            e3.nueva = false;
-            e3.style.webkitTransition = '';
-            e3.style.transition = '';
-            posicion(e3, f, c);
-          }
+          if (e3.nueva) { e3.nueva = false; conAnimar(e3); posicion(e3, f, c); }
         }
       }
       setTimeout(function () { resolver(cadena + 1); }, 300);
@@ -420,7 +322,7 @@
   }
 
   function intercambiar(a, b) {
-    ocupado = true;
+    ponerOcupado(true);
     quitarPista();
     var A = grid[a.f][a.c], B = grid[b.f][b.c];
     grid[a.f][a.c] = B; grid[b.f][b.c] = A;
@@ -432,17 +334,18 @@
         pintarDatos();
         resolver(1);
       } else {
+        J.tono(220, 0.12);
         grid[a.f][a.c] = A; grid[b.f][b.c] = B;
         posicion(A.el, a.f, a.c); posicion(B.el, b.f, b.c);
-        setTimeout(function () { ocupado = false; programarPista(); }, 240);
+        setTimeout(function () { ponerOcupado(false); programarPista(); }, 240);
       }
     }, 240);
   }
 
   function revolver() {
-    ocupado = true;
-    mostrarAviso('Revolviendo&hellip;');
-    setTimeout(function () { ponerTablero(tableroNuevo()); ocupado = false; guardar(); programarPista(); }, 700);
+    ponerOcupado(true);
+    J.aviso('Revolviendo&hellip;');
+    setTimeout(function () { ponerTablero(tableroNuevo()); ponerOcupado(false); guardar(); programarPista(); }, 700);
   }
 
   // ---------- pistas ----------
@@ -462,52 +365,46 @@
         el.className += ' pista';
         pistaEls.push(el);
       }
-    }, 9000);
+    }, 8000);
   }
 
   // ---------- datos y fin ----------
   function pintarDatos() {
     var meta = metaDe(nivel);
-    document.getElementById('nivel').innerHTML = 'Nivel ' + nivel;
-    document.getElementById('meta').innerHTML = Math.min(puntos, meta) + ' de ' + meta + ' puntos';
-    document.getElementById('progreso').firstChild.style.width = Math.min(100, Math.round(puntos * 100 / meta)) + '%';
-    document.getElementById('nmovs').innerHTML = movs;
-  }
-
-  function dialogo(titulo, texto, boton, accion) {
-    document.getElementById('ctitulo').innerHTML = titulo;
-    document.getElementById('ctexto').innerHTML = texto;
-    var b = document.getElementById('cboton');
-    b.innerHTML = boton;
-    b.onclick = function () { capa.style.display = 'none'; accion(); };
-    capa.style.display = 'block';
+    J.$('titulo').innerHTML = 'Nivel ' + nivel;
+    J.$('info').innerHTML = Math.min(puntos, meta) + ' de ' + meta + ' puntos';
+    J.$('progreso').firstChild.style.width = Math.min(100, Math.round(puntos * 100 / meta)) + '%';
+    J.$('nmovs').innerHTML = movs;
   }
 
   function revisarFin() {
     if (puntos >= metaDe(nivel)) {
-      ocupado = true;
-      dialogo('¡Ganaste! 🎉', 'Completaste el nivel ' + nivel + '.', 'Siguiente nivel', function () {
-        nivel++; empezarNivel();
-      });
+      ponerOcupado(true);
+      var estrellas = movs >= 8 ? 3 : (movs >= 3 ? 2 : 1);
+      var txt = 'Completaste el nivel ' + nivel + '.<br>';
+      for (var i = 0; i < 3; i++) txt += '<img src="' + J.img('estrella') + '" style="width:54px;height:54px;margin:8px 3px 0 3px;' + (i < estrellas ? '' : 'opacity:.2') + '" alt="">';
+      nivel++;
+      puntos = 0; movs = movsDe(nivel);
+      J.guardar(CLAVE, { nivel: nivel });   // ya cuenta como nivel siguiente aunque se cierre
+      J.dialogo('&iexcl;Ganaste! 🎉', txt, [{ texto: 'Siguiente nivel', accion: empezarNivel }]);
       return true;
     }
     if (movs <= 0) {
-      ocupado = true;
+      ponerOcupado(true);
       var falta = metaDe(nivel) - puntos;
-      dialogo('¡Casi!', 'Te faltaron ' + falta + ' puntos.<br>No pasa nada, inténtalo otra vez.', 'Jugar otra vez', function () {
-        empezarNivel();
-      });
+      J.dialogo('&iexcl;Casi!', 'Te faltaron ' + falta + ' puntos.<br>No pasa nada, int&eacute;ntalo otra vez.', [{ texto: 'Jugar otra vez', accion: empezarNivel }], 'manzana');
       return true;
     }
     return false;
   }
 
   function empezarNivel() {
-    puntos = 0;
+    puntos = 0; puntosMov = 0;
     movs = movsDe(nivel);
+    elegido = null;
     ponerTablero(tableroNuevo());
     pintarDatos();
-    ocupado = false;
+    ponerOcupado(false);
     guardar();
     programarPista();
   }
@@ -516,21 +413,19 @@
   var toque = null;
   function celdaDesde(x, y) {
     var r = tablero.getBoundingClientRect();
-    var c = Math.floor((x - r.left - 8) / tam);
-    var f = Math.floor((y - r.top - 8) / tam);
+    var c = Math.floor((x - r.left - 4 - BORDE) / tam);
+    var f = Math.floor((y - r.top - 4 - BORDE) / tam);
     if (f < 0 || c < 0 || f >= N || c >= N) return null;
     return { f: f, c: c };
   }
   function marcar(p, si) {
-    if (!p || !grid[p.f][p.c]) return;
-    var el = grid[p.f][p.c].el;
+    if (!p || !grid[p.f] || !grid[p.f][p.c]) return;
     quitarPista();
-    el.className = si ? 'ficha sel' : 'ficha';
+    grid[p.f][p.c].el.className = si ? 'ficha sel' : 'ficha';
   }
   function vecinos(a, b) { return Math.abs(a.f - b.f) + Math.abs(a.c - b.c) === 1; }
 
   function inicio(x, y) {
-    desbloquearAudio();
     if (ocupado) return;
     var p = celdaDesde(x, y);
     if (!p) return;
@@ -553,7 +448,7 @@
     var t = toque; toque = null;
     if (t.movido || ocupado) return;
     var p = t.p;
-    if (!elegido) { elegido = p; marcar(p, true); return; }
+    if (!elegido) { elegido = p; marcar(p, true); J.tono(700, 0.06); return; }
     if (elegido.f === p.f && elegido.c === p.c) { marcar(p, false); elegido = null; return; }
     if (vecinos(elegido, p)) {
       var a = elegido; marcar(a, false); elegido = null;
@@ -569,45 +464,40 @@
   tablero.addEventListener('mousedown', function (e) { inicio(e.clientX, e.clientY); }, false);
   window.addEventListener('mousemove', function (e) { if (toque) mover(e.clientX, e.clientY); }, false);
   window.addEventListener('mouseup', function () { fin(); }, false);
-  document.addEventListener('touchmove', function (e) { e.preventDefault(); }, false);
 
-  document.getElementById('volver').onclick = function () { guardar(); window.location.href = 'index.html'; };
-  var bs = document.getElementById('sonido');
-  function pintarSonido() { bs.innerHTML = sonidoOn ? '🔊' : '🔇'; }
-  bs.onclick = function () { desbloquearAudio(); sonidoOn = !sonidoOn; pintarSonido(); guardar(); };
+  // Seguro contra trabas: si el juego se queda «ocupado» más de 9 s sin ventana abierta, se destraba solo.
+  setInterval(function () {
+    if (ocupado && ocupadoDesde && new Date().getTime() - ocupadoDesde > 9000 && J.$('capa').style.display !== 'block') {
+      for (var f = 0; f < N; f++) for (var c = 0; c < N; c++) if (!grid[f][c]) { ponerTablero(tableroNuevo()); f = N; break; }
+      ponerOcupado(false);
+      programarPista();
+    }
+  }, 1000);
 
-  // iOS 9 a veces da mal el tamaño al abrir o girar y no avisa: se revisa seguido.
-  var giroTimer = null, ultW = window.innerWidth, ultH = window.innerHeight;
-  function reacomodar() { clearTimeout(giroTimer); giroTimer = setTimeout(function () { ultW = window.innerWidth; ultH = window.innerHeight; maquetar(); }, 150); }
-  window.addEventListener('resize', reacomodar, false);
-  window.addEventListener('orientationchange', reacomodar, false);
-  window.addEventListener('load', reacomodar, false);
-  setInterval(function () { if (window.innerWidth !== ultW || window.innerHeight !== ultH) reacomodar(); }, 500);
+  J.iniciarBarra(guardar);
+  J.alRedimensionar(maquetar);
 
   // ---------- arranque ----------
   maquetar();
-  var g = cargar();
+  var g = J.cargar(CLAVE);
   function guardadoValido(g) {
     if (!g || !g.tipos || g.tipos.length !== N) return false;
     for (var f = 0; f < N; f++) {
       if (!g.tipos[f] || g.tipos[f].length !== N) return false;
       for (var c = 0; c < N; c++) if (!tipoValido(g.tipos[f][c])) return false;
     }
-    return typeof g.puntos === 'number' && g.puntos < metaDe(g.nivel || 1) && typeof g.movs === 'number' && g.movs > 0;
+    return typeof g.puntos === 'number' && g.puntos >= 0 && g.puntos < metaDe(g.nivel || 1) && typeof g.movs === 'number' && g.movs > 0;
   }
   if (guardadoValido(g)) {
-    nivel = g.nivel || 1; puntos = g.puntos || 0; movs = typeof g.movs === 'number' ? g.movs : movsDe(nivel);
-    sonidoOn = g.sonido !== false;
+    nivel = g.nivel || 1; puntos = g.puntos; movs = g.movs;
     ponerTablero(g.tipos);
     pintarDatos();
     if (!revisarFin()) programarPista();
   } else {
-    // si ya había ganado el nivel y se cerró antes de tocar «Siguiente», pasa al siguiente
-    if (g && typeof g.nivel === 'number' && g.nivel >= 1) nivel = typeof g.puntos === 'number' && g.puntos >= metaDe(g.nivel) ? g.nivel + 1 : g.nivel;
-    if (g) sonidoOn = g.sonido !== false;
+    if (g && typeof g.nivel === 'number' && g.nivel >= 1 && g.nivel < 500) nivel = Math.floor(g.nivel);
     empezarNivel();
   }
-  pintarSonido();
+  J.borrar('abuela-frutas-v1');
 })();
 </script>
 </body>

@@ -56,8 +56,43 @@ var J = (function () {
   function $(id) { return document.getElementById(id); }
 
   /* botones: [{texto, accion, claro}] */
-  function dialogo(titulo, texto, botones) {
+  /* Dibujos propios (img/*.png) en lugar de emojis. */
+  function img(nombre) { return 'img/' + nombre + '.png'; }
+  function dibujo(nombre, clase) { return '<img class="' + (clase || 'dibujo') + '" src="img/' + nombre + '.png" alt="">'; }
+
+  /* Lluvia de papelitos al ganar (ligera: 28 piezas que se borran solas). */
+  var COLORES_CONFETI = ['#d8573a', '#f2c14e', '#7fb069', '#5b98da', '#ec8fa8', '#9b7bc8'];
+  function confeti() {
+    var w = ancho();
+    for (var i = 0; i < 28; i++) {
+      var c = document.createElement('div');
+      c.className = 'confeti';
+      c.style.left = Math.floor(Math.random() * w) + 'px';
+      c.style.background = COLORES_CONFETI[i % COLORES_CONFETI.length];
+      c.style.webkitAnimationDelay = c.style.animationDelay = (Math.random() * 0.8).toFixed(2) + 's';
+      document.body.appendChild(c);
+      (function (el) { setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 3400); })(c);
+    }
+  }
+
+  /* El título puede traer un emoji viejo: se cambia por un dibujo grande arriba de la ventana. */
+  var DIB_TITULO = { '🎉': 'trofeo', '💥': 'bomba', '🌸': 'flor', '🎶': 'nota' };
+  function dialogo(titulo, texto, botones, dib) {
     var capa = $('capa');
+    var gano = false;
+    for (var e in DIB_TITULO) {
+      if (titulo.indexOf(e) >= 0) { titulo = titulo.replace(e, ''); if (!dib) dib = DIB_TITULO[e]; if (DIB_TITULO[e] === 'trofeo') gano = true; }
+    }
+    titulo = titulo.replace(/\s+$/, '');
+    var viejo = $('caja').querySelector('.dib');
+    if (viejo) viejo.parentNode.removeChild(viejo);
+    if (dib) {
+      var im = document.createElement('img');
+      im.className = 'dib'; im.src = img(dib); im.alt = '';
+      $('caja').insertBefore(im, $('caja').firstChild);
+    }
+    $('caja').style.marginTop = dib ? '-150px' : '-190px';
+    if (gano) { confeti(); fanfarria(); }
     $('ctitulo').innerHTML = titulo;
     $('ctexto').innerHTML = texto;
     var zona = $('cbotones');
@@ -78,9 +113,9 @@ var J = (function () {
   function aviso(txt) {
     var a = $('aviso');
     a.innerHTML = txt;
-    a.style.opacity = '1';
+    a.className = 'ver';
     clearTimeout(avisoTimer);
-    avisoTimer = setTimeout(function () { a.style.opacity = '0'; }, 1000);
+    avisoTimer = setTimeout(function () { a.className = ''; }, 1000);
   }
 
   function barajar(arr) {
@@ -93,10 +128,17 @@ var J = (function () {
 
   function iniciarBarra(alSalir) {
     var v = $('volver');
-    if (v) v.onclick = function () { if (alSalir) alSalir(); window.location.href = 'index.html'; };
+    if (v) {
+      v.className = 'btn';
+      v.innerHTML = '<img src="img/ui-inicio.png" alt="">Inicio';
+      v.onclick = function () { if (alSalir) alSalir(); window.location.href = 'index.html'; };
+    }
     var s = $('sonido');
     if (s) {
-      var pintar = function () { s.innerHTML = sonidoOn ? '🔊' : '🔇'; };
+      var pintar = function () {
+        s.className = sonidoOn ? 'btn' : 'btn mudo';
+        s.innerHTML = '<img src="img/' + (sonidoOn ? 'ui-sonido' : 'ui-mudo') + '.png" alt="Sonido">';
+      };
       pintar();
       s.onclick = function () {
         desbloquear();
@@ -141,10 +183,16 @@ var J = (function () {
   function uno(arr) { return arr[azar(arr.length)]; }
   /* Fotos de la familia que se subieron en el Memorama. */
   function fotos() { return cargar('abuela-fotos-v1') || []; }
-  function fanfarria() { tono(660, 0.2); setTimeout(function () { tono(880, 0.3); }, 150); setTimeout(function () { tono(1100, 0.35); }, 320); }
+  var ultFanfarria = 0;
+  function fanfarria() {
+    var ahora = new Date().getTime();
+    if (ahora - ultFanfarria < 1500) return;   // el juego y la ventana de «ganaste» no la tocan dos veces
+    ultFanfarria = ahora;
+    tono(660, 0.2); setTimeout(function () { tono(880, 0.3); }, 150); setTimeout(function () { tono(1100, 0.35); }, 320); }
   function triste() { tono(300, 0.25); setTimeout(function () { tono(220, 0.3); }, 160); }
 
   return {
+    img: img, dibujo: dibujo, confeti: confeti, sonido: function () { return sonidoOn; },
     toque: toque, subir: subir, azar: azar, uno: uno, fotos: fotos, fanfarria: fanfarria, triste: triste,
     tono: tono, guardar: guardar, cargar: cargar, borrar: borrar, $: $,
     dialogo: dialogo, aviso: aviso, barajar: barajar, iniciarBarra: iniciarBarra,

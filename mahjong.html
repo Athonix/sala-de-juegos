@@ -11,12 +11,12 @@
 <link rel="stylesheet" href="comun.css">
 <style>
   body { background: #2f6b4f; }
-  #barra #titulo, #barra #info { color: #fffaf0; }
   #mesa { position: absolute; }
   .f { position: absolute; background: #fffaf0; border-radius: 10px; text-align: center;
     box-shadow: 4px 5px 0 #c9b48f, 5px 6px 0 #7a6650, 0 0 0 1px #c9b48f inset; }
   .f.bloq { background: #e8dcc4; }
-  .f.bloq span { opacity: 0.55; }
+  .f.bloq img { opacity: 0.5; }
+  .f img { display: block; width: 86%; margin: 0 auto; pointer-events: none; }
   .f.sel { background: #f6dc9a; box-shadow: 4px 5px 0 #c9a55a, 5px 6px 0 #7a6650, 0 0 0 4px #d9822b inset; }
   .f.pista { background: #bfe3a6; }
   #botones { position: absolute; left: 0; right: 0; bottom: 14px; text-align: center; }
@@ -38,8 +38,8 @@
 <script>
 (function () {
   'use strict';
-  var CLAVE = 'abuela-mahjong-v1';
-  var DIBUJOS = ['🍎', '🍊', '🍋', '🍇', '🍉', '🍓', '🍒', '🌸', '🌻', '🌹', '🐱', '🐶', '🐰', '🐢', '⭐', '🌙', '🎈', '🎁', '🔔', '🍄'];
+  var CLAVE = 'abuela-mahjong-v2';
+  var DIBUJOS = ['r-manzana', 'r-naranja', 'r-limon', 'r-uva', 'r-sandia', 'fresa', 'cereza', 'flor', 'girasol', 'rosa', 'gato', 'perro', 'conejo', 'tortuga', 'estrella', 'luna', 'globo', 'regalo', 'campana', 'hongo'];
   var mesa = J.$('mesa'), fichas = [], sel = null, tw = 60, th = 75, dx = 6;
 
   function forma() {
@@ -93,8 +93,8 @@
       e.className = 'f' + (libre(fichas, f) ? '' : ' bloq') + (f === sel ? ' sel' : '') + (f.pista ? ' pista' : '');
       e.style.left = (f.x * tw - f.l * dx) + 'px'; e.style.top = (f.y * th - f.l * dx) + 'px';
       e.style.width = (tw - 4) + 'px'; e.style.height = (th - 4) + 'px';
-      e.style.lineHeight = (th - 4) + 'px'; e.style.fontSize = Math.floor(tw * 0.68) + 'px';
-      e.innerHTML = '<span>' + f.d + '</span>';
+      e.style.paddingTop = Math.floor((th - 4 - tw * 0.86) / 2) + 'px';
+      e.innerHTML = J.dibujo(f.d, 'x');
       e.ficha = f;
       mesa.appendChild(e);
     }

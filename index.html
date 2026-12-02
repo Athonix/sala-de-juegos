@@ -11,86 +11,117 @@
 <style>
   * { -webkit-box-sizing: border-box; box-sizing: border-box; margin: 0; padding: 0; }
   body {
-    background: #f4ecdd; color: #3b2f22;
-    font-family: -apple-system, "Helvetica Neue", Helvetica, Arial, sans-serif;
+    background: #f5ecdc; color: #3a2a1f;
+    font-family: "Avenir Next", Avenir, -apple-system, "Helvetica Neue", Helvetica, Arial, sans-serif;
     -webkit-user-select: none; user-select: none;
     -webkit-tap-highlight-color: rgba(0,0,0,0);
-    padding: 26px 12px 40px 12px;
+    -webkit-text-size-adjust: 100%;
+    padding: 0 0 40px 0;
   }
-  h1 { font-size: 42px; text-align: center; margin-bottom: 4px; }
-  .sub { font-size: 22px; text-align: center; color: #7a6650; margin-bottom: 18px; }
-  h2 { font-size: 28px; margin: 18px 0 12px 14px; color: #7a6650; font-weight: 700; }
-  .lista { text-align: center; font-size: 0; }
+  #cabeza {
+    background: #3d5a36; color: #fffaf0; padding: 26px 20px 30px 20px; text-align: center;
+    border-bottom: 6px solid #2c4327; position: relative; overflow: hidden;
+  }
+  #cabeza .adorno { position: absolute; width: 96px; height: 96px; opacity: 0.95; }
+  #hola { font-size: 24px; font-weight: 600; color: #cfe0c3; }
+  h1 { font-size: 50px; font-weight: 800; letter-spacing: -0.5px; line-height: 1.05; margin-top: 2px; }
+  .sub { font-size: 22px; color: #cfe0c3; margin-top: 6px; font-weight: 500; }
+  .seccion { margin: 26px 12px 0 12px; }
+  h2 {
+    display: inline-block; font-size: 25px; font-weight: 800; margin: 0 0 14px 10px;
+    padding: 7px 18px 6px 18px; border-radius: 30px; color: #fff;
+  }
+  .lista { font-size: 0; text-align: center; }
   .juego {
     display: inline-block; vertical-align: top;
-    width: 230px; margin: 0 7px 14px 7px; padding: 12px 10px 16px 10px;
-    background: #fffaf0; border-radius: 26px; text-decoration: none; color: #3b2f22;
-    border: 3px solid #e3d5bc;
+    width: 232px; margin: 0 6px 16px 6px; padding: 14px 10px 16px 10px;
+    background: #fffaf0; border-radius: 28px; text-decoration: none; color: #3a2a1f;
+    border: 3px solid #3a2a1f; box-shadow: 0 6px 0 #d8c7a8;
+    position: relative; top: 0;
   }
-  .juego .ico { font-size: 104px; line-height: 124px; }
-  .juego .nom { font-size: 27px; font-weight: 700; margin-top: 2px; line-height: 1.15; }
-  .juego .des { font-size: 18px; color: #7a6650; margin-top: 5px; line-height: 1.25; }
-  #instalar {
-    display: none; max-width: 700px; margin: 0 auto 20px auto; padding: 16px 20px;
-    background: #fff3c4; border: 2px solid #e6c65c; border-radius: 18px; font-size: 21px; line-height: 1.4; text-align: center;
+  .juego:active { top: 4px; box-shadow: 0 2px 0 #d8c7a8; }
+  .juego img { width: 128px; height: 128px; border-radius: 30px; border: 3px solid #3a2a1f; display: block; margin: 0 auto; }
+  .juego .nom { font-size: 26px; font-weight: 800; margin-top: 10px; line-height: 1.1; }
+  .juego .des { font-size: 18px; color: #7a6650; margin-top: 5px; line-height: 1.25; font-weight: 500; }
+  .juego .nuevo {
+    position: absolute; right: -6px; top: -8px; background: #d8573a; color: #fff;
+    font-size: 16px; font-weight: 800; padding: 5px 11px; border-radius: 14px; border: 3px solid #3a2a1f;
+    -webkit-transform: rotate(8deg); transform: rotate(8deg);
   }
-  @media (max-width: 800px) { .juego { width: 220px; } }
-  #bajando { display: none; max-width: 700px; margin: 0 auto 20px auto; padding: 14px 20px; background: #dff0d0; border: 2px solid #8fbf6a; border-radius: 18px; font-size: 22px; text-align: center; }
-  #version { text-align: center; font-size: 16px; color: #b8a88f; margin-top: 20px; }
+  .av {
+    display: none; max-width: 720px; margin: 20px auto 0 auto; padding: 16px 22px;
+    border-radius: 20px; font-size: 22px; line-height: 1.4; text-align: center; border: 3px solid #3a2a1f;
+  }
+  #instalar { background: #fff3c4; }
+  #bajando { background: #dff0d0; font-weight: 700; }
+  #version { text-align: center; font-size: 17px; color: #a8987f; margin-top: 26px; font-weight: 500; }
 </style>
 </head>
 <body>
-  <h1>Sala de juegos</h1>
-  <div class="sub">Toca un juego para empezar</div>
-  <div id="bajando">Descargando juegos nuevos&hellip; espera un momento.</div>
-  <div id="instalar">Para tenerlo como app: toca el bot&oacute;n <b>Compartir</b> (el cuadrito con flecha &#8679;) y luego <b>Agregar a pantalla de inicio</b>.</div>
-
-  <h2>Para pensar con calma</h2>
-  <div class="lista">
-    <a class="juego" href="frutas.html"><div class="ico">&#127822;</div><div class="nom">Frutas</div><div class="des">Junta 3 frutas iguales</div></a>
-    <a class="juego" href="bloques.html"><div class="ico">&#128311;</div><div class="nom">Bloques</div><div class="des">Acomoda piezas y llena l&iacute;neas</div></a>
-    <a class="juego" href="mahjong.html"><div class="ico">&#127800;</div><div class="nom">Mahjong</div><div class="des">Junta parejas de fichas libres</div></a>
-    <a class="juego" href="sudoku.html"><div class="ico">&#128290;</div><div class="nom">Sudoku</div><div class="des">F&aacute;cil, normal o dif&iacute;cil</div></a>
-    <a class="juego" href="buscaminas.html"><div class="ico">&#128681;</div><div class="nom">Buscaminas</div><div class="des">Encuentra d&oacute;nde est&aacute;n las minas</div></a>
-    <a class="juego" href="deslizar.html"><div class="ico">&#128444;</div><div class="nom">Deslizar</div><div class="des">Ordena los n&uacute;meros o una foto</div></a>
-    <a class="juego" href="laberinto.html"><div class="ico">&#128030;</div><div class="nom">Laberinto</div><div class="des">Lleva la catarina a la flor</div></a>
+  <div id="cabeza">
+    <img class="adorno" src="img/flor.png" style="left:22px;top:20px;-webkit-transform:rotate(-12deg)" alt="">
+    <img class="adorno" src="img/manzana.png" style="right:26px;top:30px;-webkit-transform:rotate(10deg)" alt="">
+    <div id="hola">&iexcl;Hola!</div>
+    <h1>Sala de juegos</h1>
+    <div class="sub">Toca el juego que quieras</div>
   </div>
+  <div id="bajando" class="av">Descargando juegos nuevos&hellip; espera un momento.</div>
+  <div id="instalar" class="av">Para tenerlo como app: toca el bot&oacute;n <b>Compartir</b> (el cuadrito con flecha &#8679;) y luego <b>Agregar a pantalla de inicio</b>.</div>
 
-  <h2>Cartas y tablero</h2>
+  <div class="seccion"><h2 style="background:#d8573a">Sus favoritos</h2>
   <div class="lista">
-    <a class="juego" href="solitario.html"><div class="ico">&#127183;</div><div class="nom">Solitario</div><div class="des">Toca una carta y se acomoda sola</div></a>
-    <a class="juego" href="memorama.html"><div class="ico">&#128106;</div><div class="nom">Memorama</div><div class="des">Parejas con fotos de la familia</div></a>
-    <a class="juego" href="damas.html"><div class="ico">&#128308;</div><div class="nom">Damas</div><div class="des">Contra la compu</div></a>
-    <a class="juego" href="reversi.html"><div class="ico">&#9899;</div><div class="nom">Reversi</div><div class="des">Voltea las fichas de la compu</div></a>
-    <a class="juego" href="cuatro.html"><div class="ico">&#128309;</div><div class="nom">Cuatro en l&iacute;nea</div><div class="des">Junta 4 fichas seguidas</div></a>
-    <a class="juego" href="gato.html"><div class="ico">&#10060;</div><div class="nom">Gato</div><div class="des">Tres en raya contra la compu</div></a>
-  </div>
+    <a class="juego" href="frutas.html"><img src="iconos/frutas.png" alt=""><div class="nom">Frutas</div><div class="des">Junta 3 frutas iguales</div></a>
+    <a class="juego" href="bloques.html"><img src="iconos/bloques.png" alt=""><div class="nom">Bloques</div><div class="des">Acomoda piezas y llena l&iacute;neas</div></a>
+    <a class="juego" href="racimos.html"><span class="nuevo">Nuevo</span><img src="iconos/racimos.png" alt=""><div class="nom">Racimos</div><div class="des">Toca grupos de frutas iguales</div></a>
+    <a class="juego" href="burbujas.html"><span class="nuevo">Nuevo</span><img src="iconos/burbujas.png" alt=""><div class="nom">Burbujas</div><div class="des">Lanza y junta 3 del mismo color</div></a>
+  </div></div>
 
-  <h2>Palabras y n&uacute;meros</h2>
+  <div class="seccion"><h2 style="background:#9b7bc8">Juegos de mesa</h2>
   <div class="lista">
-    <a class="juego" href="sopa.html"><div class="ico">&#128269;</div><div class="nom">Sopa de letras</div><div class="des">Frutas, flores, animales y m&aacute;s</div></a>
-    <a class="juego" href="palabra.html"><div class="ico">&#127804;</div><div class="nom">Adivina la palabra</div><div class="des">Letra por letra, sin perder p&eacute;talos</div></a>
-    <a class="juego" href="ordena.html"><div class="ico">&#128292;</div><div class="nom">Ordena las letras</div><div class="des">Arma la palabra del dibujo</div></a>
-    <a class="juego" href="preguntas.html"><div class="ico">&#10067;</div><div class="nom">Preguntas</div><div class="des">Cultura general de M&eacute;xico y el mundo</div></a>
-    <a class="juego" href="cuentas.html"><div class="ico">&#10133;</div><div class="nom">Cuentas</div><div class="des">Sumas, restas y multiplicaciones</div></a>
-    <a class="juego" href="colores.html"><div class="ico">&#127752;</div><div class="nom">Sigue los colores</div><div class="des">Recuerda el orden de los colores</div></a>
-  </div>
+    <a class="juego" href="loteria.html"><span class="nuevo">Nuevo</span><img src="iconos/loteria.png" alt=""><div class="nom">Loter&iacute;a</div><div class="des">La compu canta y t&uacute; pones el frijol</div></a>
+    <a class="juego" href="domino.html"><span class="nuevo">Nuevo</span><img src="iconos/domino.png" alt=""><div class="nom">Domin&oacute;</div><div class="des">Doble seis contra la compu</div></a>
+    <a class="juego" href="solitario.html"><img src="iconos/solitario.png" alt=""><div class="nom">Solitario</div><div class="des">Toca una carta y se acomoda sola</div></a>
+    <a class="juego" href="memorama.html"><img src="iconos/memorama.png" alt=""><div class="nom">Memorama</div><div class="des">Parejas con dibujos o tus fotos</div></a>
+    <a class="juego" href="damas.html"><img src="iconos/damas.png" alt=""><div class="nom">Damas</div><div class="des">Contra la compu</div></a>
+    <a class="juego" href="reversi.html"><img src="iconos/reversi.png" alt=""><div class="nom">Reversi</div><div class="des">Voltea las fichas de la compu</div></a>
+    <a class="juego" href="cuatro.html"><img src="iconos/cuatro.png" alt=""><div class="nom">Cuatro en l&iacute;nea</div><div class="des">Junta 4 fichas seguidas</div></a>
+    <a class="juego" href="gato.html"><img src="iconos/gato.png" alt=""><div class="nom">Gato</div><div class="des">Tres en raya contra la compu</div></a>
+  </div></div>
 
-  <h2>Para moverse</h2>
+  <div class="seccion"><h2 style="background:#5b98da">Para pensar con calma</h2>
   <div class="lista">
-    <a class="juego" href="cortar.html"><div class="ico">&#127817;</div><div class="nom">Cortar frutas</div><div class="des">Desliza el dedo y c&oacute;rtalas</div></a>
-    <a class="juego" href="brincos.html"><div class="ico">&#128056;</div><div class="nom">Brincos</div><div class="des">Ayuda a la ranita a subir</div></a>
-    <a class="juego" href="topos.html"><div class="ico">&#128057;</div><div class="nom">Atrapa los topos</div><div class="des">Toca a los que se asoman</div></a>
-    <a class="juego" href="ladrillos.html"><div class="ico">&#127934;</div><div class="nom">Rompe ladrillos</div><div class="des">Que no se caiga la pelota</div></a>
-    <a class="juego" href="globos.html"><div class="ico">&#127880;</div><div class="nom">Globos</div><div class="des">Revi&eacute;ntalos con calma</div></a>
-  </div>
+    <a class="juego" href="mahjong.html"><img src="iconos/mahjong.png" alt=""><div class="nom">Mahjong</div><div class="des">Junta parejas de fichas libres</div></a>
+    <a class="juego" href="sudoku.html"><img src="iconos/sudoku.png" alt=""><div class="nom">Sudoku</div><div class="des">F&aacute;cil, normal o dif&iacute;cil</div></a>
+    <a class="juego" href="buscaminas.html"><img src="iconos/buscaminas.png" alt=""><div class="nom">Buscaminas</div><div class="des">Encuentra d&oacute;nde est&aacute;n las minas</div></a>
+    <a class="juego" href="deslizar.html"><img src="iconos/deslizar.png" alt=""><div class="nom">Deslizar</div><div class="des">Ordena los n&uacute;meros o una foto</div></a>
+    <a class="juego" href="laberinto.html"><img src="iconos/laberinto.png" alt=""><div class="nom">Laberinto</div><div class="des">Lleva la catarina a la flor</div></a>
+  </div></div>
 
-  <h2>Para relajarse</h2>
+  <div class="seccion"><h2 style="background:#e0a43a">Palabras y n&uacute;meros</h2>
   <div class="lista">
-    <a class="juego" href="pintar.html"><div class="ico">&#127912;</div><div class="nom">Pintar</div><div class="des">Dibuja con el dedo y pon sellitos</div></a>
-    <a class="juego" href="piano.html"><div class="ico">&#127929;</div><div class="nom">Piano</div><div class="des">Toca libre o aprende canciones</div></a>
-  </div>
-  <div id="version">Versi&oacute;n 3 &middot; 2 de diciembre de 2026</div>
+    <a class="juego" href="sopa.html"><img src="iconos/sopa.png" alt=""><div class="nom">Sopa de letras</div><div class="des">Frutas, flores, animales y m&aacute;s</div></a>
+    <a class="juego" href="palabra.html"><img src="iconos/palabra.png" alt=""><div class="nom">Adivina la palabra</div><div class="des">Letra por letra, sin perder p&eacute;talos</div></a>
+    <a class="juego" href="ordena.html"><img src="iconos/ordena.png" alt=""><div class="nom">Ordena las letras</div><div class="des">Arma la palabra del dibujo</div></a>
+    <a class="juego" href="preguntas.html"><img src="iconos/preguntas.png" alt=""><div class="nom">Preguntas</div><div class="des">Cultura general de M&eacute;xico y el mundo</div></a>
+    <a class="juego" href="cuentas.html"><img src="iconos/cuentas.png" alt=""><div class="nom">Cuentas</div><div class="des">Sumas, restas y multiplicaciones</div></a>
+    <a class="juego" href="colores.html"><img src="iconos/colores.png" alt=""><div class="nom">Sigue los colores</div><div class="des">Recuerda el orden de los colores</div></a>
+  </div></div>
+
+  <div class="seccion"><h2 style="background:#7fb069">Para moverse</h2>
+  <div class="lista">
+    <a class="juego" href="cortar.html"><img src="iconos/cortar.png" alt=""><div class="nom">Cortar frutas</div><div class="des">Desliza el dedo y c&oacute;rtalas</div></a>
+    <a class="juego" href="brincos.html"><img src="iconos/brincos.png" alt=""><div class="nom">Brincos</div><div class="des">Ayuda a la ranita a subir</div></a>
+    <a class="juego" href="topos.html"><img src="iconos/topos.png" alt=""><div class="nom">Atrapa los topos</div><div class="des">Toca a los que se asoman</div></a>
+    <a class="juego" href="ladrillos.html"><img src="iconos/ladrillos.png" alt=""><div class="nom">Rompe ladrillos</div><div class="des">Que no se caiga la pelota</div></a>
+    <a class="juego" href="globos.html"><img src="iconos/globos.png" alt=""><div class="nom">Globos</div><div class="des">Revi&eacute;ntalos con calma</div></a>
+  </div></div>
+
+  <div class="seccion"><h2 style="background:#ec8fa8">Para relajarse</h2>
+  <div class="lista">
+    <a class="juego" href="pintar.html"><img src="iconos/pintar.png" alt=""><div class="nom">Pintar</div><div class="des">Dibuja con el dedo y pon sellitos</div></a>
+    <a class="juego" href="piano.html"><img src="iconos/piano.png" alt=""><div class="nom">Piano</div><div class="des">Toca libre o aprende canciones</div></a>
+  </div></div>
+  <div id="version">Versi&oacute;n 4 &middot; 2 de diciembre de 2026</div>
 <script src="comun.js"></script>
 <script>
   // En modo app (desde la pantalla de inicio) los enlaces normales abrirían Safari;
@@ -103,6 +134,8 @@
         window.location.href = this.getAttribute('href');
       };
     }
+    var h = new Date().getHours();
+    document.getElementById('hola').innerHTML = h < 12 ? '&iexcl;Buenos d&iacute;as!' : (h < 19 ? '&iexcl;Buenas tardes!' : '&iexcl;Buenas noches!');
     var ac = window.applicationCache;
     if (ac) {
       var b = document.getElementById('bajando');

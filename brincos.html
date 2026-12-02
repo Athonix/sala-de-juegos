@@ -107,6 +107,7 @@
     if (rana.y - rana.r > camara + H) terminar();
   }
 
+  var RANA = new Image(); RANA.src = J.img('rana');
   function dibujar() {
     var cielo = ctx.createLinearGradient(0, 0, 0, H);
     cielo.addColorStop(0, '#9fd0ea'); cielo.addColorStop(1, '#e8f4ec');
@@ -130,10 +131,8 @@
     ctx.save();
     ctx.translate(rana.x, rana.y - camara);
     ctx.scale(-rana.mira, 1);
-    ctx.fillStyle = '#000';
-    ctx.font = Math.round(rana.r * 2) + 'px "Apple Color Emoji", sans-serif';
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText('🐸', 0, 0);
+    var t = Math.round(rana.r * 2.4);
+    if (RANA.complete) ctx.drawImage(RANA, -t / 2, -t / 2, t, t);
     ctx.restore();
     if (jugando) J.$('titulo').innerHTML = Math.floor(altura / U / 2) + ' metros';
   }

@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="es" manifest="tiendita.appcache">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Racimos">
+<link rel="apple-touch-icon" href="iconos/racimos.png">
+<title>Racimos</title>
+<link rel="stylesheet" href="comun.css">
+<style>
+  body { background: #e9dcc3; }
+  #tab { position: absolute; overflow: hidden; background: #5a4330; border-radius: 22px; border: 4px solid #3a2a1f; }
+  .p { position: absolute; left: 0; top: 0; border-radius: 14px;
+    -webkit-transition: -webkit-transform 0.28s ease-in, opacity 0.2s; transition: transform 0.28s ease-in, opacity 0.2s; }
+  .p img { display: block; width: 86%; height: 86%; margin: 7% auto 0 auto; pointer-events: none; }
+  .p.t0 { background: #f6d5cf; } .p.t1 { background: #f9e0c2; } .p.t2 { background: #f7f0bd; }
+  .p.t3 { background: #e3d3f0; } .p.t4 { background: #def0c4; }
+  .p.fuera { opacity: 0; }
+  .p.pista { -webkit-animation: late 0.9s ease-in-out infinite; animation: late 0.9s ease-in-out infinite; }
+  @-webkit-keyframes late { 50% { background: #fff; } }
+  @keyframes late { 50% { background: #fff; } }
+  .mas { position: absolute; font-size: 34px; font-weight: 800; color: #fff; z-index: 20; pointer-events: none;
+    text-shadow: 0 2px 0 #3a2a1f, 0 -2px 0 #3a2a1f, 2px 0 0 #3a2a1f, -2px 0 0 #3a2a1f;
+    -webkit-transition: -webkit-transform 0.9s ease-out, opacity 0.9s; transition: transform 0.9s ease-out, opacity 0.9s; }
+  #meta { position: absolute; left: 0; right: 0; text-align: center; }
+  #barraMeta { display: inline-block; width: 70%; max-width: 560px; height: 26px; border-radius: 13px; background: #fffaf0; border: 3px solid #3a2a1f; overflow: hidden; vertical-align: middle; }
+  #llenado { height: 100%; width: 0; background: #7fb069; -webkit-transition: width 0.4s; transition: width 0.4s; }
+</style>
+</head>
+<body>
+<div id="barra">
+  <button id="volver" class="btn claro"></button>
+  <button id="sonido" class="btn claro"></button>
+  <div id="titulo">Racimos</div>
+  <div id="info"></div>
+</div>
+<div id="meta"><div id="barraMeta"><div id="llenado"></div></div></div>
+<div id="tab"></div>
+<div id="aviso"></div>
+<div id="capa"><div id="caja"><h2 id="ctitulo"></h2><p id="ctexto"></p><div id="cbotones"></div></div></div>
+<script src="comun.js"></script>
+<script>
+(function () {
+  'use strict';
+  /* Racimos: toca un grupo de 2 o más frutas iguales que se toquen y desaparecen.
+     Las de arriba caen y llegan nuevas. Cada nivel pide juntar ciertos puntos
+     con un número de toques. Sin reloj: se juega con calma. */
+  var CLAVE = 'abuela-racimos-v1';
+  var TIPOS = ['r-manzana', 'r-naranja', 'r-limon', 'r-uva', 'r-pera'];
+  var C = 8, F = 8;
+  var tab = J.$('tab');
+  var celdas = [];      // celdas[c][f] = {t, el}; f = 0 arriba
+  var lado = 60, nivel = 1, puntos = 0, toques = 0, ocupado = false, record = 0, pistaT = null;
+
+  function meta() { return 300 + (nivel - 1) * 120; }
+  function maxToques() { return 18; }
+
+  function nuevaPieza(t) {
+    var el = document.createElement('div');
+    el.className = 'p t' + t;
+    el.innerHTML = J.dibujo(TIPOS[t], 'x');
+    el.style.width = el.style.height = (lado - 6) + 'px';
+    tab.appendChild(el);
+    return { t: t, el: el };
+  }
+  function poner(p, c, f, sinAnim) {
+    p.c = c; p.f = f; p.el.pc = c; p.el.pf = f;
+    if (sinAnim) { p.el.style.webkitTransition = 'none'; p.el.style.transition = 'none'; }
+    J.mover(p.el, c * lado + 3, f * lado + 3);
+    if (sinAnim) { p.el.offsetWidth; p.el.style.webkitTransition = ''; p.el.style.transition = ''; }
+  }
+
+  function llenar(tipos) {
+    tab.innerHTML = ''; celdas = [];
+    for (var c = 0; c < C; c++) {
+      celdas.push([]);
+      for (var f = 0; f < F; f++) {
+        var t = tipos ? tipos[c * F + f] : J.azar(TIPOS.length);
+        var p = nuevaPieza(t);
+        celdas[c].push(p);
+        poner(p, c, f, true);
+      }
+    }
+    if (!hayJugada()) llenar();
+  }
+
+  function grupo(c0, f0) {
+    var t = celdas[c0][f0].t, visto = {}, pila = [[c0, f0]], g = [];
+    visto[c0 + ',' + f0] = true;
+    while (pila.length) {
+      var a = pila.pop(); g.push(a);
+      var v = [[a[0] + 1, a[1]], [a[0] - 1, a[1]], [a[0], a[1] + 1], [a[0], a[1] - 1]];
+      for (var k = 0; k < 4; k++) {
+        var c = v[k][0], f = v[k][1];
+        if (c < 0 || f < 0 || c >= C || f >= F || visto[c + ',' + f]) continue;
+        if (celdas[c][f].t !== t) continue;
+        visto[c + ',' + f] = true; pila.push([c, f]);
+      }
+    }
+    return g;
+  }
+  function mejorGrupo() {
+    var mejor = null;
+    for (var c = 0; c < C; c++) for (var f = 0; f < F; f++) {
+      var g = grupo(c, f);
+      if (g.length >= 2 && (!mejor || g.length > mejor.length)) mejor = g;
+    }
+    return mejor;
+  }
+  function hayJugada() {
+    for (var c = 0; c < C; c++) for (var f = 0; f < F; f++) {
+      if (c + 1 < C && celdas[c][f].t === celdas[c + 1][f].t) return true;
+      if (f + 1 < F && celdas[c][f].t === celdas[c][f + 1].t) return true;
+    }
+    return false;
+  }
+
+  function quitarPista() {
+    clearTimeout(pistaT);
+    var ps = tab.childNodes;
+    for (var i = 0; i < ps.length; i++) ps[i].className = ps[i].className.replace(' pista', '');
+  }
+  function programarPista() {
+    quitarPista();
+    pistaT = setTimeout(function () {
+      var g = mejorGrupo();
+      if (!g) return;
+      for (var i = 0; i < g.length; i++) celdas[g[i][0]][g[i][1]].el.className += ' pista';
+    }, 9000);
+  }
+
+  function flotante(txt, x, y) {
+    var d = document.createElement('div');
+    d.className = 'mas'; d.innerHTML = txt;
+    var r = tab.getBoundingClientRect();
+    d.style.left = (r.left + x - 30) + 'px'; d.style.top = (r.top + y - 20) + 'px';
+    document.body.appendChild(d);
+    setTimeout(function () { J.mover(d, 0, -70); d.style.opacity = '0'; }, 30);
+    setTimeout(function () { if (d.parentNode) d.parentNode.removeChild(d); }, 1000);
+  }
+
+  function tocar(c, f) {
+    if (ocupado) return;
+    var g = grupo(c, f);
+    if (g.length < 2) { J.tono(200, 0.1); J.aviso('Busca 2 o más iguales juntas'); return; }
+    ocupado = true; quitarPista();
+    var gana = g.length * (g.length - 1) * 5;
+    puntos += gana; toques++;
+    J.tono(500 + Math.min(g.length, 10) * 50, 0.12);
+    if (g.length >= 6) setTimeout(function () { J.tono(900, 0.15); }, 120);
+    if (g.length >= 8) J.aviso('¡Qué racimo!'); else if (g.length >= 5) J.aviso('¡Muy bien!');
+    flotante('+' + gana, c * lado + lado / 2, f * lado + lado / 2);
+    var quitar = {};
+    for (var i = 0; i < g.length; i++) {
+      quitar[g[i][0] + ',' + g[i][1]] = true;
+      celdas[g[i][0]][g[i][1]].el.className += ' fuera';
+    }
+    pintarInfo();
+    setTimeout(function () {
+      // por columna: las que quedan caen y arriba entran nuevas
+      for (var c2 = 0; c2 < C; c2++) {
+        var quedan = [], k;
+        for (k = 0; k < F; k++) {
+          var p = celdas[c2][k];
+          if (quitar[c2 + ',' + k]) { if (p.el.parentNode) tab.removeChild(p.el); }
+          else quedan.push(p);
+        }
+        var faltan = F - quedan.length, col = [];
+        for (k = 0; k < faltan; k++) {
+          var n = nuevaPieza(J.azar(TIPOS.length));
+          poner(n, c2, k - faltan, true);   // empieza arriba, fuera del tablero
+          col.push(n);
+        }
+        celdas[c2] = col.concat(quedan);
+      }
+      tab.offsetWidth;
+      for (c2 = 0; c2 < C; c2++) for (k = 0; k < F; k++) poner(celdas[c2][k], c2, k);
+      setTimeout(despues, 320);
+    }, 200);
+  }
+
+  function despues() {
+    ocupado = false;
+    guardar();
+    if (puntos >= meta()) {
+      if (puntos > record) record = puntos;
+      var sobran = maxToques() - toques;
+      var estrellas = sobran >= 6 ? 3 : (sobran >= 3 ? 2 : 1);
+      nivel++; puntos = 0; toques = 0; guardar();
+      J.dialogo('¡Nivel completo! 🎉', 'Ganaste ' + estrellas + (estrellas === 1 ? ' estrella' : ' estrellas') + '.<br>Vamos al nivel ' + nivel + '.',
+        [{ texto: 'Seguir', accion: function () { pintarInfo(); programarPista(); } }]);
+      return;
+    }
+    if (toques >= maxToques()) {
+      J.triste();
+      J.dialogo('Se acabaron los toques', 'Te faltaron ' + (meta() - puntos) + ' puntos. ¡Inténtalo otra vez!',
+        [{ texto: 'Otra vez', accion: function () { puntos = 0; toques = 0; llenar(); guardar(); pintarInfo(); programarPista(); } }]);
+      return;
+    }
+    if (!hayJugada()) { J.aviso('Revolviendo…'); setTimeout(function () { llenar(); guardar(); }, 600); }
+    programarPista();
+  }
+
+  function pintarInfo() {
+    J.$('titulo').innerHTML = 'Racimos &middot; nivel ' + nivel;
+    J.$('info').innerHTML = 'Puntos: ' + puntos + ' de ' + meta() + ' &nbsp; Toques: ' + (maxToques() - toques);
+    J.$('llenado').style.width = Math.min(100, Math.round(puntos * 100 / meta())) + '%';
+  }
+
+  function guardar() {
+    var tipos = [];
+    for (var c = 0; c < C; c++) for (var f = 0; f < F; f++) tipos.push(celdas[c][f].t);
+    J.guardar(CLAVE, { nivel: nivel, puntos: puntos, toques: toques, tipos: tipos, record: record });
+  }
+
+  function maquetar() {
+    var W = J.ancho(), H = J.alto();
+    lado = Math.floor(Math.min((W - 30) / C, (H - 84 - 70) / F));
+    var tw = lado * C + 8, th = lado * F + 8;
+    tab.style.width = tw + 'px'; tab.style.height = th + 'px';
+    tab.style.left = Math.floor((W - tw) / 2) + 'px';
+    var arriba = 84 + 50 + Math.max(0, Math.floor((H - 84 - 60 - th) / 2));
+    tab.style.top = arriba + 'px';
+    J.$('meta').style.top = (arriba - 42) + 'px';
+    for (var c = 0; c < celdas.length; c++) for (var f = 0; f < F; f++) {
+      var p = celdas[c][f];
+      p.el.style.width = p.el.style.height = (lado - 6) + 'px';
+      poner(p, c, f, true);
+    }
+  }
+
+  J.toque(tab, function (x, y, obj) {
+    var e = obj;
+    while (e && e !== tab && e.pc === undefined) e = e.parentNode;
+    if (!e || e === tab) return;
+    tocar(e.pc, e.pf);
+  });
+
+  J.iniciarBarra(guardar);
+  var g = J.cargar(CLAVE);
+  if (g && g.tipos && g.tipos.length === C * F) {
+    nivel = g.nivel || 1; puntos = g.puntos || 0; toques = g.toques || 0; record = g.record || 0;
+    if (toques >= maxToques()) { puntos = 0; toques = 0; }
+    llenar(g.tipos);
+  } else llenar();
+  J.alRedimensionar(maquetar);
+  maquetar(); pintarInfo(); programarPista();
+})();
+</script>
+</body>
+</html>

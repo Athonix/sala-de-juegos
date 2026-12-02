@@ -11,7 +11,6 @@
 <link rel="stylesheet" href="comun.css">
 <style>
   body { background: #24324a; }
-  #barra #titulo, #barra #info { color: #fffaf0; }
   #lienzo { position: absolute; left: 0; top: 0; }
   #barra { z-index: 5; }
   #inicio { position: absolute; left: 0; right: 0; top: 40%; text-align: center; z-index: 6; color: #fffaf0; }
@@ -63,7 +62,7 @@
     var a = -Math.PI / 2 + (Math.random() - 0.5) * 0.8;
     bola.vx = Math.cos(a) * vel; bola.vy = Math.sin(a) * vel; bola.pegada = false;
   }
-  function info() { J.$('info').innerHTML = 'Nivel ' + nivel + ' &nbsp; Puntos: ' + puntos + ' &nbsp; ' + (vidas > 0 ? new Array(vidas + 1).join('❤️') : '') + ' &nbsp; Récord: ' + record; }
+  function info() { J.$('info').innerHTML = 'Nivel ' + nivel + ' &nbsp; Puntos: ' + puntos + ' &nbsp; ' + (vidas > 0 ? new Array(vidas + 1).join('<img src="img/corazon.png" alt="" style="width:24px;height:24px;vertical-align:-5px">') : '') + ' &nbsp; Récord: ' + record; }
 
   function paso(dt) {
     if (objetivoX !== null) {

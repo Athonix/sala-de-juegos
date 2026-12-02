@@ -47,6 +47,7 @@
   }
   function info() { J.$('info').innerHTML = 'Globos reventados: ' + total; }
 
+  var ESTRELLA = new Image(); ESTRELLA.src = J.img('estrella');
   function dibujarGlobo(g) {
     var x = g.x + Math.sin(g.fase) * g.r * 0.25;
     ctx.strokeStyle = 'rgba(80,60,40,0.6)'; ctx.lineWidth = 2;
@@ -57,7 +58,7 @@
     ctx.beginPath(); ctx.moveTo(x - g.r * 0.15, g.y + g.r * 1.15); ctx.lineTo(x + g.r * 0.15, g.y + g.r * 1.15); ctx.lineTo(x, g.y + g.r * 0.98); ctx.fill();
     ctx.fillStyle = 'rgba(255,255,255,0.45)';
     ctx.beginPath(); ctx.arc(x - g.r * 0.32, g.y - g.r * 0.38, g.r * 0.2, 0, Math.PI * 2); ctx.fill();
-    if (g.esp) { ctx.fillStyle = '#000'; ctx.font = Math.round(g.r * 0.8) + 'px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('⭐', x, g.y); }
+    if (g.esp && ESTRELLA.complete) { var t = Math.round(g.r * 1.1); ctx.drawImage(ESTRELLA, x - t / 2, g.y - t / 2, t, t); }
     g.xv = x;
   }
   function ciclo() {

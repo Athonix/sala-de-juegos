@@ -65,6 +65,9 @@
     dibujar();
   }
   function centro(i) { return [4 + (i % C) * cel + cel / 2, 4 + Math.floor(i / C) * cel + cel / 2]; }
+  var FLOR = new Image(), CATA = new Image();
+  FLOR.onload = CATA.onload = function () { if (listo) dibujar(); };
+  FLOR.src = J.img('flor'); CATA.src = J.img('catarina');
   function dibujar() {
     ctx.fillStyle = '#fffaf0'; ctx.fillRect(0, 0, lienzo.width, lienzo.height);
     // camino recorrido
@@ -82,10 +85,9 @@
       if (w[3]) { ctx.moveTo(x, y); ctx.lineTo(x, y + cel); }
     }
     ctx.stroke();
-    ctx.fillStyle = '#000'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.font = Math.floor(cel * 0.7) + 'px "Apple Color Emoji", sans-serif';
-    var m = centro(meta); ctx.fillText('🌸', m[0], m[1]);
-    var y0 = centro(yo); ctx.fillText('🐞', y0[0], y0[1]);
+    var t = Math.floor(cel * 0.86);
+    var m = centro(meta); if (FLOR.complete) ctx.drawImage(FLOR, m[0] - t / 2, m[1] - t / 2, t, t);
+    var y0 = centro(yo); if (CATA.complete) ctx.drawImage(CATA, y0[0] - t / 2, y0[1] - t / 2, t, t);
     J.$('titulo').innerHTML = 'Laberinto &middot; nivel ' + nivel;
   }
   function celdaEn(x, y) {
@@ -131,7 +133,7 @@
     var d = celdaEn(x, y);
     arrastrando = d === yo || abierto(yo, d);
     if (d !== yo && arrastrando) hacia(x, y);
-    if (!arrastrando) J.aviso('Arrastra desde la catarina 🐞');
+    if (!arrastrando) J.aviso('Arrastra desde la catarina');
   }
   lienzo.addEventListener('touchstart', function (e) { e.preventDefault(); empieza(e.touches[0].clientX, e.touches[0].clientY); }, false);
   lienzo.addEventListener('touchmove', function (e) { e.preventDefault(); if (arrastrando) hacia(e.touches[0].clientX, e.touches[0].clientY); }, false);

@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="es" manifest="tiendita.appcache">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Burbujas">
+<link rel="apple-touch-icon" href="iconos/burbujas.png">
+<title>Burbujas</title>
+<link rel="stylesheet" href="comun.css">
+<style>
+  body { background: #cfe7f2; }
+  #lienzo { position: absolute; left: 0; top: 84px; }
+</style>
+</head>
+<body>
+<div id="barra">
+  <button id="volver" class="btn claro"></button>
+  <button id="sonido" class="btn claro"></button>
+  <div id="titulo">Burbujas</div>
+  <div id="info"></div>
+</div>
+<canvas id="lienzo"></canvas>
+<div id="aviso"></div>
+<div id="capa"><div id="caja"><h2 id="ctitulo"></h2><p id="ctexto"></p><div id="cbotones"></div></div></div>
+<script src="comun.js"></script>
+<script>
+(function () {
+  'use strict';
+  /* Burbujas: toca hacia dónde lanzar. Si se juntan 3 o más del mismo color, revientan,
+     y las que se quedan colgando sin nada arriba también caen.
+     Cada 7 tiros sin reventar nada baja una fila nueva. */
+  var CLAVE = 'abuela-burbujas-v1';
+  var COLORES = [['#ff8a80', '#e53935', '#8e1c1a'], ['#ffe082', '#fbc02d', '#a07800'], ['#a5d6a7', '#43a047', '#1b5e20'],
+                 ['#90caf9', '#1e88e5', '#0d3c75'], ['#ce93d8', '#8e24aa', '#4a1259']];
+  var N = 11;                       // burbujas por fila
+  var lienzo = J.$('lienzo'), ctx = lienzo.getContext('2d');
+  var W = 0, H = 0, R = 30, RH = 52, X0 = 0, tiradorY = 0;
+  var filas = [], par = 0;          // filas[r][c] = color o -1; par decide qué filas van recorridas
+  var bola = null, actual = 0, siguiente = 0, cayendo = [], mira = null;
+  var nivel = 1, puntos = 0, fallos = 0, record = 0, jugando = false, pedido = false, ultimo = 0;
+  var sprites = [];
+  var g = J.cargar(CLAVE) || {};
+  nivel = g.nivel || 1; record = g.record || 0;
+
+  function recorrida(r) { return (r + par) % 2 === 1; }
+  function cx(r, c) { return X0 + R + c * 2 * R + (recorrida(r) ? R : 0); }
+  function cy(r) { return R + 6 + r * RH; }
+  function enRango(r, c) { return r >= 0 && c >= 0 && c < N && !(recorrida(r) && c === N - 1); }
+
+  function hacerSprites() {
+    sprites = [];
+    for (var k = 0; k < COLORES.length; k++) {
+      var s = document.createElement('canvas'), d = Math.ceil(R * 2) + 2;
+      s.width = s.height = d;
+      var x = s.getContext('2d'), m = d / 2;
+      var gr = x.createRadialGradient(m - R * 0.35, m - R * 0.4, R * 0.1, m, m, R);
+      gr.addColorStop(0, COLORES[k][0]); gr.addColorStop(0.6, COLORES[k][1]); gr.addColorStop(1, COLORES[k][2]);
+      x.fillStyle = gr; x.beginPath(); x.arc(m, m, R - 1, 0, Math.PI * 2); x.fill();
+      x.fillStyle = 'rgba(255,255,255,0.75)';
+      x.beginPath(); x.save(); x.translate(m - R * 0.38, m - R * 0.42); x.rotate(-0.6); x.scale(1, 0.6); x.arc(0, 0, R * 0.26, 0, Math.PI * 2); x.restore(); x.fill();
+      sprites.push(s);
+    }
+  }
+  function burbuja(k, x, y, esc) {
+    var e = esc || 1, d = (R * 2 + 2) * e;
+    ctx.drawImage(sprites[k], x - d / 2, y - d / 2, d, d);
+  }
+
+  function coloresEnTablero() {
+    var hay = [], r, c;
+    for (r = 0; r < filas.length; r++) for (c = 0; c < N; c++) if (filas[r][c] >= 0 && hay.indexOf(filas[r][c]) < 0) hay.push(filas[r][c]);
+    return hay;
+  }
+  function colorAzar() {
+    var hay = coloresEnTablero();
+    return hay.length ? J.uno(hay) : J.azar(numColores());
+  }
+  function numColores() { return nivel < 3 ? 4 : 5; }
+  function filaNueva(r) {
+    var f = [];
+    for (var c = 0; c < N; c++) f.push(enRango(r, c) ? J.azar(numColores()) : -1);
+    return f;
+  }
+
+  function empezarNivel() {
+    filas = []; par = 0; cayendo = []; bola = null; fallos = 0; puntos = 0;
+    var n = Math.min(4 + nivel, 7);
+    for (var r = 0; r < n; r++) filas.push(filaNueva(r));
+    actual = colorAzar(); siguiente = colorAzar();
+    jugando = true;
+    info(); pedir();
+  }
+
+  function info() {
+    J.$('titulo').innerHTML = 'Burbujas &middot; nivel ' + nivel;
+    J.$('info').innerHTML = 'Puntos: ' + puntos + ' &nbsp; Faltan ' + (7 - fallos) + ' tiros para que baje una fila';
+  }
+
+  function maquetar() {
+    W = J.ancho(); H = J.alto() - 84;
+    lienzo.width = W; lienzo.height = H;
+    lienzo.style.width = W + 'px'; lienzo.style.height = H + 'px';
+    R = Math.floor(Math.min((W - 20) / (2 * N), H / 24));
+    RH = R * 1.732;
+    X0 = Math.floor((W - 2 * N * R) / 2);
+    tiradorY = H - R * 2.2;
+    hacerSprites();
+    pedir();
+  }
+
+  // ---------- disparo ----------
+  function apuntar(x, y) {
+    var dx = x - W / 2, dy = y - tiradorY;
+    if (dy > -R) dy = -R;
+    var l = Math.sqrt(dx * dx + dy * dy);
+    dx /= l; dy /= l;
+    if (dy > -0.15) { dy = -0.15; dx = dx < 0 ? -0.99 : 0.99; }
+    return [dx, dy];
+  }
+  function disparar(x, y) {
+    if (!jugando || bola) return;
+    var d = apuntar(x, y), v = H * 1.7;
+    bola = { x: W / 2, y: tiradorY, vx: d[0] * v, vy: d[1] * v, k: actual };
+    actual = siguiente; siguiente = colorAzar();
+    J.tono(420, 0.06, 'triangle');
+    pedir();
+  }
+
+  function choca(b) {
+    if (b.y - R <= 6) return true;
+    for (var r = 0; r < filas.length; r++) {
+      var y = cy(r);
+      if (Math.abs(y - b.y) > R * 2) continue;
+      for (var c = 0; c < N; c++) {
+        if (filas[r][c] < 0) continue;
+        var dx = cx(r, c) - b.x, dy = y - b.y;
+        if (dx * dx + dy * dy < (R * 1.8) * (R * 1.8)) return true;
+      }
+    }
+    return false;
+  }
+  function pegar(b) {
+    var mejor = null, md = 1e9;
+    var r0 = Math.max(0, Math.round((b.y - R - 6) / RH) - 1);
+    for (var r = r0; r <= r0 + 2; r++) {
+      while (filas.length <= r) filas.push(vacia());
+      for (var c = 0; c < N; c++) {
+        if (!enRango(r, c) || filas[r][c] >= 0) continue;
+        var dx = cx(r, c) - b.x, dy = cy(r) - b.y, d = dx * dx + dy * dy;
+        if (d < md) { md = d; mejor = [r, c]; }
+      }
+    }
+    if (!mejor) return;
+    filas[mejor[0]][mejor[1]] = b.k;
+    resolver(mejor[0], mejor[1]);
+  }
+  function vacia() { var f = []; for (var c = 0; c < N; c++) f.push(-1); return f; }
+
+  function vecinos(r, c) {
+    var v = [[r, c - 1], [r, c + 1]], d = recorrida(r) ? 0 : -1;
+    v.push([r - 1, c + d], [r - 1, c + d + 1], [r + 1, c + d], [r + 1, c + d + 1]);
+    var ok = [];
+    for (var i = 0; i < v.length; i++) if (v[i][0] >= 0 && v[i][0] < filas.length && enRango(v[i][0], v[i][1])) ok.push(v[i]);
+    return ok;
+  }
+  function soltar(r, c) {
+    cayendo.push({ x: cx(r, c), y: cy(r), vx: (Math.random() - 0.5) * 200, vy: -Math.random() * 150, k: filas[r][c] });
+    filas[r][c] = -1;
+  }
+  function resolver(r0, c0) {
+    var k = filas[r0][c0], visto = {}, pila = [[r0, c0]], grupo = [], i;
+    visto[r0 + ',' + c0] = true;
+    while (pila.length) {
+      var a = pila.pop(); grupo.push(a);
+      var v = vecinos(a[0], a[1]);
+      for (i = 0; i < v.length; i++) {
+        var id = v[i][0] + ',' + v[i][1];
+        if (!visto[id] && filas[v[i][0]][v[i][1]] === k) { visto[id] = true; pila.push(v[i]); }
+      }
+    }
+    if (grupo.length >= 3) {
+      for (i = 0; i < grupo.length; i++) soltar(grupo[i][0], grupo[i][1]);
+      // las que quedaron colgando
+      var pegada = {}, cola = [];
+      for (var c = 0; c < N; c++) if (filas.length && filas[0][c] >= 0) { pegada['0,' + c] = true; cola.push([0, c]); }
+      while (cola.length) {
+        var b = cola.shift(), vv = vecinos(b[0], b[1]);
+        for (i = 0; i < vv.length; i++) {
+          var id2 = vv[i][0] + ',' + vv[i][1];
+          if (!pegada[id2] && filas[vv[i][0]][vv[i][1]] >= 0) { pegada[id2] = true; cola.push(vv[i]); }
+        }
+      }
+      var sueltas = 0;
+      for (var r = 0; r < filas.length; r++) for (c = 0; c < N; c++) if (filas[r][c] >= 0 && !pegada[r + ',' + c]) { soltar(r, c); sueltas++; }
+      puntos += grupo.length * 10 + sueltas * 20;
+      J.tono(660, 0.1); setTimeout(function () { J.tono(880, 0.12); }, 90);
+      if (sueltas >= 3) J.aviso('¡Se cayeron ' + sueltas + '!');
+      else if (grupo.length >= 5) J.aviso('¡Muy bien!');
+    } else {
+      fallos++;
+      J.tono(330, 0.06);
+      if (fallos >= 7) { fallos = 0; bajarFila(); }
+    }
+    while (filas.length && vaciaFila(filas[filas.length - 1])) filas.pop();
+    info();
+    revisarFin();
+  }
+  function vaciaFila(f) { for (var c = 0; c < N; c++) if (f[c] >= 0) return false; return true; }
+  function bajarFila() {
+    par = 1 - par;
+    filas.unshift(filaNueva(0));
+    J.aviso('Bajó una fila');
+  }
+  function revisarFin() {
+    if (!filas.length) {
+      jugando = false;
+      nivel++;
+      if (puntos > record) record = puntos;
+      J.guardar(CLAVE, { nivel: nivel, record: record });
+      setTimeout(function () {
+        J.dialogo('¡Limpiaste todo! 🎉', 'Hiciste ' + puntos + ' puntos.<br>Vamos al nivel ' + nivel + '.', [{ texto: 'Seguir', accion: empezarNivel }]);
+      }, 700);
+      return;
+    }
+    if (cy(filas.length - 1) + R > tiradorY - R * 1.5) {
+      jugando = false;
+      J.triste();
+      setTimeout(function () {
+        J.dialogo('Llegaron hasta abajo', 'Hiciste ' + puntos + ' puntos. ¡Otra vez!', [{ texto: 'Otra vez', accion: empezarNivel }]);
+      }, 700);
+    }
+    // si el color que sigue ya no está en el tablero, se cambia
+    var hay = coloresEnTablero();
+    if (hay.length) {
+      if (hay.indexOf(actual) < 0) actual = J.uno(hay);
+      if (hay.indexOf(siguiente) < 0) siguiente = J.uno(hay);
+    }
+  }
+
+  // ---------- animación (solo corre cuando algo se mueve) ----------
+  var raf = window.requestAnimationFrame || window.webkitRequestAnimationFrame || function (f) { return setTimeout(f, 16); };
+  function pedir() { if (!pedido) { pedido = true; ultimo = Date.now(); raf(cuadro); } }
+  function cuadro() {
+    pedido = false;
+    var ahora = Date.now(), dt = Math.min(0.04, (ahora - ultimo) / 1000);
+    ultimo = ahora;
+    if (bola) {
+      var pasos = Math.ceil(Math.sqrt(bola.vx * bola.vx + bola.vy * bola.vy) * dt / (R * 0.4)) || 1;
+      for (var p = 0; p < pasos && bola; p++) {
+        bola.x += bola.vx * dt / pasos; bola.y += bola.vy * dt / pasos;
+        var izq = X0 + R, der = X0 + (2 * N - 1) * R;
+        if (bola.x < izq) { bola.x = izq; bola.vx = -bola.vx; J.tono(500, 0.03); }
+        if (bola.x > der) { bola.x = der; bola.vx = -bola.vx; J.tono(500, 0.03); }
+        if (choca(bola)) { var b = bola; bola = null; pegar(b); }
+      }
+    }
+    for (var i = cayendo.length - 1; i >= 0; i--) {
+      var c = cayendo[i];
+      c.vy += H * 2.2 * dt; c.x += c.vx * dt; c.y += c.vy * dt;
+      if (c.y > H + R * 2) cayendo.splice(i, 1);
+    }
+    dibujar();
+    if (bola || cayendo.length) pedir();
+  }
+
+  function dibujar() {
+    ctx.clearRect(0, 0, W, H);
+    // marco del área de juego
+    ctx.fillStyle = 'rgba(255,255,255,0.35)';
+    ctx.fillRect(X0, 0, 2 * N * R, H);
+    ctx.fillStyle = 'rgba(58,42,31,0.18)';
+    ctx.fillRect(X0, tiradorY - R * 1.5, 2 * N * R, 3);
+    var r, c;
+    for (r = 0; r < filas.length; r++) for (c = 0; c < N; c++) if (filas[r][c] >= 0) burbuja(filas[r][c], cx(r, c), cy(r));
+    for (r = 0; r < cayendo.length; r++) burbuja(cayendo[r].k, cayendo[r].x, cayendo[r].y);
+    if (mira && jugando && !bola) {
+      var d = apuntar(mira[0], mira[1]);
+      ctx.fillStyle = 'rgba(58,42,31,0.45)';
+      var x = W / 2, y = tiradorY, vx = d[0], vy = d[1];
+      for (var k = 0; k < 26; k++) {
+        x += vx * R * 0.9; y += vy * R * 0.9;
+        if (x < X0 + R) { x = 2 * (X0 + R) - x; vx = -vx; }
+        if (x > X0 + (2 * N - 1) * R) { x = 2 * (X0 + (2 * N - 1) * R) - x; vx = -vx; }
+        if (y < R) break;
+        if (k % 2 === 0) { ctx.beginPath(); ctx.arc(x, y, R * 0.16, 0, Math.PI * 2); ctx.fill(); }
+      }
+    }
+    // tirador
+    ctx.fillStyle = '#3a2a1f';
+    ctx.beginPath(); ctx.arc(W / 2, tiradorY, R * 1.35, 0, Math.PI * 2); ctx.fill();
+    if (bola) burbuja(bola.k, bola.x, bola.y);
+    else if (jugando) burbuja(actual, W / 2, tiradorY, 1.05);
+    // la que sigue (tocarla las cambia)
+    ctx.fillStyle = '#3a2a1f'; ctx.font = '600 ' + Math.round(R * 0.6) + 'px "Avenir Next", sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('Sigue', W / 2 + R * 4, tiradorY - R * 1.25);
+    burbuja(siguiente, W / 2 + R * 4, tiradorY + R * 0.2, 0.75);
+  }
+
+  function enSiguiente(x, y) { var dx = x - (W / 2 + R * 4), dy = y - tiradorY; return dx * dx + dy * dy < R * R * 2.2; }
+  function cambiar() { var t = actual; actual = siguiente; siguiente = t; J.tono(600, 0.05); pedir(); }
+
+  function local(x, y) { return [x, y - 84]; }
+  var dedo = false;
+  lienzo.addEventListener('touchstart', function (e) {
+    e.preventDefault(); var p = local(e.touches[0].clientX, e.touches[0].clientY);
+    if (enSiguiente(p[0], p[1])) { cambiar(); return; }
+    dedo = true; mira = p; pedir();
+  }, false);
+  lienzo.addEventListener('touchmove', function (e) { e.preventDefault(); if (dedo) { mira = local(e.touches[0].clientX, e.touches[0].clientY); pedir(); } }, false);
+  lienzo.addEventListener('touchend', function (e) {
+    e.preventDefault(); if (!dedo) return; dedo = false;
+    var t = e.changedTouches[0], p = local(t.clientX, t.clientY);
+    mira = null; disparar(p[0], p[1]);
+  }, false);
+  lienzo.addEventListener('mousedown', function (e) {
+    var p = local(e.clientX, e.clientY);
+    if (enSiguiente(p[0], p[1])) { cambiar(); return; }
+    dedo = true; mira = p; pedir();
+  }, false);
+  window.addEventListener('mousemove', function (e) { if (dedo) { mira = local(e.clientX, e.clientY); pedir(); } }, false);
+  window.addEventListener('mouseup', function (e) { if (!dedo) return; dedo = false; mira = null; var p = local(e.clientX, e.clientY); disparar(p[0], p[1]); }, false);
+
+  J.iniciarBarra();
+  J.alRedimensionar(maquetar);
+  maquetar();
+  empezarNivel();
+})();
+</script>
+</body>
+</html>

@@ -14,6 +14,7 @@
   .c { position: absolute; background: #8fbf6a; border-radius: 6px; text-align: center; font-weight: 800; box-shadow: inset 0 -4px 0 rgba(0,0,0,0.15); }
   .c.ab { background: #f6ecd6; box-shadow: none; }
   .c.boom { background: #e46a5e; }
+  .c .dibujo { width: 80%; height: 80%; margin: 10% auto 0 auto; }
   .n1 { color: #2a5d8f; } .n2 { color: #3d7a36; } .n3 { color: #c0392b; } .n4 { color: #5b3b8c; }
   .n5 { color: #8e2a20; } .n6 { color: #1f7a7a; } .n7 { color: #000; } .n8 { color: #666; }
   #modos { position: absolute; left: 0; right: 0; text-align: center; }
@@ -32,7 +33,7 @@
   <div id="info"></div>
 </div>
 <div id="tab"></div>
-<div id="modos"><button class="btn act" id="mAbrir">&#128070; Abrir</button><button class="btn claro" id="mBandera">&#128681; Poner bandera</button></div>
+<div id="modos"><button class="btn act" id="mAbrir">Abrir casillas</button><button class="btn claro" id="mBandera"><img src="img/bandera.png" alt=""> Poner bandera</button></div>
 <div id="niveles">
   <h2>Elige el tama&ntilde;o</h2>
   <button class="btn" data-n="8" data-m="8">Chico (8 minas)</button>
@@ -102,9 +103,9 @@
       var e = els[i];
       if (bandera[i]) nb++;
       if (abierta[i]) {
-        if (mina[i]) { e.className = 'c ab boom'; e.innerHTML = '&#128163;'; }
+        if (mina[i]) { e.className = 'c ab boom'; e.innerHTML = J.dibujo('bomba'); }
         else { var n = cuantas(i); e.className = 'c ab n' + n; e.innerHTML = n || ''; }
-      } else { e.className = 'c'; e.innerHTML = bandera[i] ? '&#128681;' : ''; }
+      } else { e.className = 'c'; e.innerHTML = bandera[i] ? J.dibujo('bandera') : ''; }
     }
     J.$('info').innerHTML = 'Minas: ' + MINAS + ' &nbsp; Banderas: ' + nb;
   }

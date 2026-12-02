@@ -19,6 +19,8 @@
   .carta.vista .cara { display: block; }
   .carta.vista .dorso { display: none; }
   .carta.lista { opacity: 0.75; border-color: #81b29a; }
+  .carta .dorso img { width: 52%; height: 52%; margin: 24% auto 0 auto; opacity: 0.9; }
+  .carta .cara img { width: 84%; height: 84%; margin: 8% auto 0 auto; }
 
   #menu { position: absolute; left: 0; right: 0; top: 86px; bottom: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; text-align: center; padding: 10px 20px 30px 20px; display: none; }
   #menu h2 { font-size: 30px; margin: 10px 0 16px 0; }
@@ -62,12 +64,12 @@
 <script>
 (function () {
   'use strict';
-  var CLAVE = 'abuela-memorama-v2';
+  var CLAVE = 'abuela-memorama-v3';
   var CLAVE_FOTOS = 'abuela-fotos-v1';
   var MAX_FOTOS = 30;
   var LADO_FOTO = 240;
   // dibujos de respaldo cuando no hay fotos suficientes (todos existen en iOS 9)
-  var DIBUJOS = ['🍎', '🌻', '🐱', '🐶', '🌹', '🍓', '🐟', '🌺', '🐦', '🍉', '🌵', '🐢'];
+  var DIBUJOS = ['r-manzana', 'girasol', 'gato', 'perro', 'rosa', 'fresa', 'pez', 'tulipan', 'pajaro', 'r-sandia', 'cactus', 'tortuga'];
 
   var mesa = J.$('mesa'), menu = J.$('menu');
   var fotos = J.cargar(CLAVE_FOTOS) || [];
@@ -109,10 +111,6 @@
       el.style.top = (f * lado + 5) + 'px';
       el.style.width = (lado - 10) + 'px';
       el.style.height = (lado - 10) + 'px';
-      el.firstChild.style.fontSize = Math.floor(lado * 0.42) + 'px';
-      el.firstChild.style.lineHeight = (lado - 18) + 'px';
-      el.lastChild.style.fontSize = Math.floor(lado * 0.7) + 'px';
-      el.lastChild.style.lineHeight = (lado - 18) + 'px';
     }
   }
 
@@ -124,11 +122,11 @@
       el.className = 'carta' + (cartas[i].lista ? ' vista lista' : '');
       var dorso = document.createElement('div');
       dorso.className = 'dorso';
-      dorso.innerHTML = '🌻';
+      dorso.innerHTML = J.dibujo('estrella');
       var cara = document.createElement('div');
       cara.className = 'cara';
       if (cartas[i].foto) cara.style.backgroundImage = 'url(' + cartas[i].v + ')';
-      else cara.innerHTML = cartas[i].v;
+      else cara.innerHTML = J.dibujo(cartas[i].v);
       el.appendChild(dorso); el.appendChild(cara);
       el.indice = i;
       mesa.appendChild(el);

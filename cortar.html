@@ -13,7 +13,6 @@
   body { background: #6b4a2f; }
   #lienzo { position: absolute; left: 0; top: 0; }
   #barra { z-index: 5; }
-  #titulo, #info { color: #fff3dd; }
   #inicio { position: absolute; left: 0; right: 0; top: 34%; text-align: center; z-index: 6; }
   #inicio p { color: #fff3dd; font-size: 26px; margin-bottom: 22px; }
   #inicio .btn { font-size: 30px; padding: 22px 46px; }
@@ -38,7 +37,10 @@
 (function () {
   'use strict';
   var CLAVE = 'abuela-cortar-v1';
-  var FRUTAS = ['🍎', '🍊', '🍋', '🍉', '🍍', '🍑', '🍐', '🍇', '🍓', '🍌'];
+  var FRUTAS = ['r-manzana', 'r-naranja', 'r-limon', 'r-sandia', 'pina', 'durazno', 'r-pera', 'r-uva', 'fresa', 'platano'];
+  // dibujos PNG cargados una sola vez (los emojis grandes salen diminutos en iOS 9)
+  var IMGS = [];
+  for (var q = 0; q < FRUTAS.length; q++) { IMGS[q] = new Image(); IMGS[q].src = J.img(FRUTAS[q]); }
   var JUGOS = ['#d63b2f', '#f08c1a', '#f2d22e', '#e2384d', '#f2c12e', '#f4a261', '#b5c94a', '#7b3f9e', '#e2384d', '#f2d22e'];
   var DURACION = 60;
 
@@ -132,9 +134,7 @@
   function emoji(k, x, y, giro, tam) {
     ctx.save();
     ctx.translate(x, y); ctx.rotate(giro);
-    ctx.font = tam + 'px "Apple Color Emoji", "Segoe UI Emoji", sans-serif';
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(FRUTAS[k], 0, 0);
+    if (IMGS[k].complete) ctx.drawImage(IMGS[k], -tam / 2, -tam / 2, tam, tam);
     ctx.restore();
   }
 
@@ -150,7 +150,7 @@
     }
     ctx.globalAlpha = 1;
     ctx.fillStyle = '#000';
-    var tam = R * 2;
+    var tam = Math.round(R * 2.3);
     for (i = 0; i < mitades.length; i++) {
       var m = mitades[i];
       ctx.save();
@@ -158,9 +158,7 @@
       ctx.beginPath();
       if (m.lado < 0) ctx.rect(-tam, -tam, tam, tam * 2); else ctx.rect(0, -tam, tam, tam * 2);
       ctx.clip();
-      ctx.font = tam + 'px "Apple Color Emoji", sans-serif';
-      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText(FRUTAS[m.k], 0, 0);
+      if (IMGS[m.k].complete) ctx.drawImage(IMGS[m.k], -tam / 2, -tam / 2, tam, tam);
       ctx.restore();
     }
     for (i = 0; i < frutas.length; i++) emoji(frutas[i].k, frutas[i].x, frutas[i].y, frutas[i].giro, tam);

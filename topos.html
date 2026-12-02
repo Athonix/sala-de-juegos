@@ -15,6 +15,7 @@
   .hoyo { position: absolute; overflow: hidden; }
   .tierra { position: absolute; left: 0; right: 0; bottom: 0; border-radius: 50%; background: #6b4a2b; box-shadow: inset 0 10px 0 #4a321c; }
   .bicho { position: absolute; left: 0; right: 0; text-align: center; -webkit-transition: -webkit-transform 0.15s ease-out; transition: transform 0.15s ease-out; }
+  .bicho img { display: block; width: 66%; margin: 0 auto; pointer-events: none; }
   #inicio { position: absolute; left: 0; right: 0; top: 34%; text-align: center; z-index: 5; }
   #inicio p { font-size: 26px; margin-bottom: 20px; line-height: 1.4; }
   #inicio .btn { font-size: 30px; padding: 22px 46px; }
@@ -36,7 +37,7 @@
 (function () {
   'use strict';
   var CLAVE = 'abuela-topos-v1';
-  var BICHOS = ['🐹', '🐭', '🐰', '🐿'], N = 9;
+  var BICHOS = ['topo', 'raton', 'conejo', 'topo'], N = 9;
   var campo = J.$('campo'), hoyos = [], arriba = [], puntos = 0, tiempo = 0, jugando = false, timerJ = null, timerS = null, alto = 100;
   var record = (J.cargar(CLAVE) || {}).record || 0;
 
@@ -57,7 +58,7 @@
       e.el.style.left = ((k % 3) * c) + 'px'; e.el.style.top = (Math.floor(k / 3) * c) + 'px';
       e.el.style.width = e.el.style.height = c + 'px';
       e.el.lastChild.style.height = Math.floor(c * 0.3) + 'px';
-      e.bicho.style.fontSize = Math.floor(c * 0.58) + 'px'; e.bicho.style.lineHeight = Math.floor(c * 0.75) + 'px';
+      e.bicho.style.height = Math.floor(c * 0.75) + 'px';
       e.bicho.style.top = Math.floor(c * 0.1) + 'px';
       esconder(k, true);
     }
@@ -73,7 +74,7 @@
     if (libres.length) {
       var h = J.uno(libres), gallina = Math.random() < 0.18;
       arriba[h] = { gallina: gallina, golpe: false };
-      hoyos[h].bicho.innerHTML = gallina ? '🐔' : J.uno(BICHOS);
+      hoyos[h].bicho.innerHTML = J.dibujo(gallina ? 'gallina' : J.uno(BICHOS), 'x');
       mover(h, 0);
       var dura = Math.max(750, 1500 - (60 - tiempo) * 10);
       setTimeout(function () { if (arriba[h] && !arriba[h].golpe) { arriba[h] = null; mover(h, alto); } }, dura);
@@ -106,7 +107,7 @@
     if (!a || a.golpe) return;
     a.golpe = true;
     if (a.gallina) { puntos = Math.max(0, puntos - 3); J.tono(180, 0.2); J.aviso('¡La gallina no! −3'); }
-    else { puntos++; J.tono(700, 0.07, 'square'); hoyos[h.n].bicho.innerHTML = '💫'; }
+    else { puntos++; J.tono(700, 0.07, 'square'); hoyos[h.n].bicho.innerHTML = J.dibujo('estrella', 'x'); }
     info();
     setTimeout(function () { arriba[h.n] = null; mover(h.n, alto); }, 250);
   });
