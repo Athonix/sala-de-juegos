@@ -1,27 +1,63 @@
 CACHE MANIFEST
-# version 20261201-232221
+# version 20261202-052525
 
 CACHE:
 bloques.html
 brincos.html
+buscaminas.html
+colores.html
 comun.css
 comun.js
 cortar.html
+cuatro.html
+cuentas.html
+damas.html
+deslizar.html
 frutas.html
+gato.html
+globos.html
 index.html
+laberinto.html
+ladrillos.html
+mahjong.html
 memorama.html
+ordena.html
+palabra.html
+piano.html
+pintar.html
+preguntas.html
+reversi.html
 solitario.html
 sopa.html
 sudoku.html
+topos.html
 iconos/bloques.png
 iconos/brincos.png
+iconos/buscaminas.png
+iconos/colores.png
 iconos/cortar.png
+iconos/cuatro.png
+iconos/cuentas.png
+iconos/damas.png
+iconos/deslizar.png
 iconos/frutas.png
+iconos/gato.png
+iconos/globos.png
+iconos/laberinto.png
+iconos/ladrillos.png
+iconos/mahjong.png
 iconos/memorama.png
+iconos/ordena.png
+iconos/palabra.png
+iconos/piano.png
+iconos/pintar.png
+iconos/preguntas.png
+iconos/reversi.png
 iconos/solitario.png
 iconos/sopa.png
 iconos/sudoku.png
 iconos/tiendita.png
+iconos/topos.png
 
 NETWORK:
 *

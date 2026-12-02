@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="es" manifest="tiendita.appcache">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Colores">
+<link rel="apple-touch-icon" href="iconos/colores.png">
+<title>Sigue los colores</title>
+<link rel="stylesheet" href="comun.css">
+<style>
+  #zona { position: absolute; }
+  .b { position: absolute; border-radius: 30px; opacity: 0.55; text-align: center; -webkit-transition: opacity 0.12s; transition: opacity 0.12s; }
+  .b.luz { opacity: 1; box-shadow: 0 0 0 8px #fff inset; }
+  .b0 { background: #3d9a4a; } .b1 { background: #d0453a; } .b2 { background: #e6b422; } .b3 { background: #2a6db0; }
+  #centro { position: absolute; left: 0; right: 0; text-align: center; font-size: 28px; font-weight: 700; }
+  #centro .btn { font-size: 28px; padding: 18px 40px; }
+</style>
+</head>
+<body>
+<div id="barra">
+  <button id="volver" class="btn claro">&#8592; Inicio</button>
+  <button id="sonido" class="btn claro"></button>
+  <div id="titulo">Sigue los colores</div>
+  <div id="info"></div>
+</div>
+<div id="zona"></div>
+<div id="centro"><button class="btn" id="empezar">Empezar</button></div>
+<div id="aviso"></div>
+<div id="capa"><div id="caja"><h2 id="ctitulo"></h2><p id="ctexto"></p><div id="cbotones"></div></div></div>
+<script src="comun.js"></script>
+<script>
+(function () {
+  'use strict';
+  var CLAVE = 'abuela-colores-v1';
+  var NOTAS = [330, 392, 494, 262];
+  var zona = J.$('zona'), bs = [], seq = [], paso = 0, escuchando = false, mostrando = false;
+  var record = (J.cargar(CLAVE) || {}).record || 0;
+
+  for (var i = 0; i < 4; i++) { var d = document.createElement('div'); d.className = 'b b' + i; d.n = i; zona.appendChild(d); bs.push(d); }
+
+  function maquetar() {
+    var W = J.ancho(), H = J.alto();
+    var l = Math.min(W - 40, H - 200), m = 16, c = Math.floor((l - m) / 2);
+    zona.style.left = Math.floor((W - l) / 2) + 'px'; zona.style.top = '90px';
+    zona.style.width = zona.style.height = l + 'px';
+    for (var k = 0; k < 4; k++) {
+      bs[k].style.left = ((k % 2) * (c + m)) + 'px'; bs[k].style.top = (Math.floor(k / 2) * (c + m)) + 'px';
+      bs[k].style.width = bs[k].style.height = c + 'px';
+    }
+    J.$('centro').style.top = (100 + l + 16) + 'px';
+  }
+  function info() { J.$('info').innerHTML = 'Llevas: ' + (escuchando || mostrando ? seq.length - 1 : 0) + ' &nbsp; Récord: ' + record; }
+  function prender(k, dur) {
+    bs[k].className = 'b b' + k + ' luz';
+    J.tono(NOTAS[k], dur / 1000 + 0.05, 'triangle');
+    setTimeout(function () { bs[k].className = 'b b' + k; }, dur);
+  }
+  function mostrar() {
+    mostrando = true; escuchando = false;
+    J.$('centro').innerHTML = 'Mira con atención&hellip;';
+    var vel = Math.max(380, 700 - seq.length * 20), i = 0;
+    function sig() {
+      if (i >= seq.length) {
+        mostrando = false; escuchando = true; paso = 0;
+        J.$('centro').innerHTML = 'Ahora t&uacute;: repite los colores';
+        return;
+      }
+      prender(seq[i], vel * 0.7); i++;
+      setTimeout(sig, vel);
+    }
+    setTimeout(sig, 700);
+  }
+  function agregar() { seq.push(J.azar(4)); info(); mostrar(); }
+  function empezar() { seq = []; agregar(); }
+
+  J.toque(zona, function (x, y, obj) {
+    var b = J.subir(obj, 'n', zona);
+    if (!b || !escuchando) return;
+    prender(b.n, 250);
+    if (b.n !== seq[paso]) {
+      escuchando = false;
+      var hechos = seq.length - 1;
+      if (hechos > record) { record = hechos; J.guardar(CLAVE, { record: record }); }
+      setTimeout(function () {
+        J.triste();
+        J.dialogo('¡Ups!', 'Recordaste <b>' + hechos + '</b> colores seguidos.<br>Tu récord es ' + record + '.', [{ texto: 'Otra vez', accion: empezar }]);
+        J.$('centro').innerHTML = '';
+        info();
+      }, 400);
+      return;
+    }
+    paso++;
+    if (paso === seq.length) {
+      escuchando = false;
+      J.$('centro').innerHTML = '¡Muy bien!';
+      setTimeout(agregar, 900);
+    }
+  });
+  J.$('empezar').onclick = empezar;
+
+  J.iniciarBarra();
+  J.alRedimensionar(maquetar);
+  maquetar(); info();
+})();
+</script>
+</body>
+</html>

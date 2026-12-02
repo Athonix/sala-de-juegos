@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="es" manifest="tiendita.appcache">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Globos">
+<link rel="apple-touch-icon" href="iconos/globos.png">
+<title>Globos</title>
+<link rel="stylesheet" href="comun.css">
+<style>
+  body { background: #bfe0f0; }
+  #lienzo { position: absolute; left: 0; top: 0; }
+  #barra { z-index: 5; }
+</style>
+</head>
+<body>
+<canvas id="lienzo"></canvas>
+<div id="barra">
+  <button id="volver" class="btn claro">&#8592; Inicio</button>
+  <button id="sonido" class="btn claro"></button>
+  <div id="titulo">Globos</div>
+  <div id="info">Toca los globos para reventarlos</div>
+</div>
+<div id="aviso"></div>
+<div id="capa"><div id="caja"><h2 id="ctitulo"></h2><p id="ctexto"></p><div id="cbotones"></div></div></div>
+<script src="comun.js"></script>
+<script>
+(function () {
+  'use strict';
+  // Juego tranquilo: no se pierde, solo se revientan globos.
+  var CLAVE = 'abuela-globos-v1';
+  var COLORES = ['#e0533f', '#f0a830', '#f2d03b', '#5bb35a', '#3d8fd1', '#9a6ad1', '#e86fa8'];
+  var lienzo = J.$('lienzo'), ctx = lienzo.getContext('2d'), W = 0, H = 0, R = 40;
+  var globos = [], chispas = [], total = (J.cargar(CLAVE) || {}).total || 0, ultimo = Date.now(), proximo = 0;
+
+  function maquetar() {
+    W = J.ancho(); H = J.alto();
+    lienzo.width = W; lienzo.height = H; lienzo.style.width = W + 'px'; lienzo.style.height = H + 'px';
+    R = Math.min(W, H) / 13;
+  }
+  function nuevo() {
+    var r = R * (0.85 + Math.random() * 0.4);
+    var esp = Math.random() < 0.08;
+    globos.push({ x: r + Math.random() * (W - 2 * r), y: H + r * 1.5, r: r, v: H / (7 + Math.random() * 4), col: esp ? '#ffd700' : J.uno(COLORES), fase: Math.random() * 6, esp: esp });
+  }
+  function info() { J.$('info').innerHTML = 'Globos reventados: ' + total; }
+
+  function dibujarGlobo(g) {
+    var x = g.x + Math.sin(g.fase) * g.r * 0.25;
+    ctx.strokeStyle = 'rgba(80,60,40,0.6)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(x, g.y + g.r * 1.15);
+    ctx.quadraticCurveTo(x - g.r * 0.3, g.y + g.r * 1.8, x, g.y + g.r * 2.4); ctx.stroke();
+    ctx.fillStyle = g.col;
+    ctx.beginPath(); ctx.save(); ctx.translate(x, g.y); ctx.scale(0.88, 1.05); ctx.arc(0, 0, g.r, 0, Math.PI * 2); ctx.restore(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(x - g.r * 0.15, g.y + g.r * 1.15); ctx.lineTo(x + g.r * 0.15, g.y + g.r * 1.15); ctx.lineTo(x, g.y + g.r * 0.98); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.45)';
+    ctx.beginPath(); ctx.arc(x - g.r * 0.32, g.y - g.r * 0.38, g.r * 0.2, 0, Math.PI * 2); ctx.fill();
+    if (g.esp) { ctx.fillStyle = '#000'; ctx.font = Math.round(g.r * 0.8) + 'px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('⭐', x, g.y); }
+    g.xv = x;
+  }
+  function ciclo() {
+    var ahora = Date.now(), dt = Math.min(0.05, (ahora - ultimo) / 1000); ultimo = ahora;
+    proximo -= dt;
+    if (proximo <= 0 && globos.length < 9) { nuevo(); proximo = 0.6 + Math.random() * 0.8; }
+    ctx.clearRect(0, 0, W, H);
+    for (var i = globos.length - 1; i >= 0; i--) {
+      var g = globos[i];
+      g.y -= g.v * dt; g.fase += dt * 1.5;
+      if (g.y < -g.r * 3) { globos.splice(i, 1); continue; }
+      dibujarGlobo(g);
+    }
+    for (i = chispas.length - 1; i >= 0; i--) {
+      var c = chispas[i];
+      c.x += c.vx * dt; c.y += c.vy * dt; c.vy += 600 * dt; c.vida -= dt;
+      if (c.vida <= 0) { chispas.splice(i, 1); continue; }
+      ctx.globalAlpha = Math.max(0, c.vida * 2); ctx.fillStyle = c.col;
+      ctx.fillRect(c.x - 4, c.y - 4, 8, 8);
+    }
+    ctx.globalAlpha = 1;
+    (window.requestAnimationFrame || window.webkitRequestAnimationFrame)(ciclo);
+  }
+  function reventar(x, y) {
+    for (var i = globos.length - 1; i >= 0; i--) {
+      var g = globos[i], dx = x - (g.xv || g.x), dy = y - g.y;
+      if (dx * dx + dy * dy < g.r * g.r * 1.4) {
+        globos.splice(i, 1);
+        var n = g.esp ? 5 : 1;
+        total += n; info(); J.guardar(CLAVE, { total: total });
+        J.tono(g.esp ? 990 : 500 + Math.random() * 300, 0.09, 'square');
+        if (g.esp) J.aviso('¡Estrella! +5');
+        for (var k = 0; k < 14; k++) { var a = Math.random() * 6.3, v = 150 + Math.random() * 250; chispas.push({ x: g.xv || g.x, y: g.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vida: 0.5, col: g.col }); }
+        if (total % 50 === 0 && !g.esp) J.aviso('¡' + total + ' globos!');
+        return;
+      }
+    }
+  }
+  lienzo.addEventListener('touchstart', function (e) { e.preventDefault(); for (var i = 0; i < e.changedTouches.length; i++) reventar(e.changedTouches[i].clientX, e.changedTouches[i].clientY); }, false);
+  lienzo.addEventListener('mousedown', function (e) { reventar(e.clientX, e.clientY); }, false);
+
+  J.iniciarBarra();
+  J.alRedimensionar(maquetar);
+  maquetar(); info();
+  ciclo();
+})();
+</script>
+</body>
+</html>

@@ -42,7 +42,7 @@
   #tablero {
     position: absolute; background: #b9824c; border-radius: 18px;
   }
-  .casilla { position: absolute; border-radius: 10px; }
+  .casilla { position: absolute; border-radius: 8px; }
   .casilla.a { background: #f6e8cc; }
   .casilla.b { background: #ecd9b4; }
   .ficha {
@@ -56,7 +56,7 @@
   @-webkit-keyframes latido { 0%,100% { opacity: 1; } 50% { opacity: 0.35; } }
   @keyframes latido { 0%,100% { opacity: 1; } 50% { opacity: 0.35; } }
   #movs {
-    position: absolute; left: 0; right: 0; bottom: 18px; text-align: center; font-size: 22px;
+    position: absolute; left: 0; right: 0; bottom: 10px; text-align: center; font-size: 22px;
   }
   #movs b { font-size: 30px; }
   #aviso {
@@ -182,13 +182,14 @@
     el.style.width = tam + 'px';
     el.style.height = tam + 'px';
     el.style.lineHeight = tam + 'px';
-    el.style.fontSize = Math.floor(tam * 0.68) + 'px';
+    el.style.fontSize = Math.floor(tam * 0.84) + 'px';
   }
 
   function maquetar() {
-    var w = window.innerWidth, h = window.innerHeight;
-    var libreAlto = h - 92 - 70;
-    var lado = Math.min(w - 36, libreAlto - 10);
+    var w = window.innerWidth || document.documentElement.clientWidth || 1024;
+    var h = window.innerHeight || document.documentElement.clientHeight || 768;
+    var libreAlto = h - 92 - 52;
+    var lado = Math.min(w - 24, libreAlto - 4);
     tam = Math.floor((lado - 16) / N);
     var total = tam * N + 16;
     tablero.style.width = total + 'px';
@@ -511,6 +512,7 @@
   function marcar(p, si) {
     if (!p || !grid[p.f][p.c]) return;
     var el = grid[p.f][p.c].el;
+    quitarPista();
     el.className = si ? 'ficha sel' : 'ficha';
   }
   function vecinos(a, b) { return Math.abs(a.f - b.f) + Math.abs(a.c - b.c) === 1; }
@@ -562,17 +564,19 @@
   function pintarSonido() { bs.innerHTML = sonidoOn ? '🔊' : '🔇'; }
   bs.onclick = function () { desbloquearAudio(); sonidoOn = !sonidoOn; pintarSonido(); guardar(); };
 
-  var giroTimer = null;
-  window.addEventListener('resize', function () {
-    clearTimeout(giroTimer);
-    giroTimer = setTimeout(maquetar, 150);
-  }, false);
+  // iOS 9 a veces da mal el tamaño al abrir o girar y no avisa: se revisa seguido.
+  var giroTimer = null, ultW = window.innerWidth, ultH = window.innerHeight;
+  function reacomodar() { clearTimeout(giroTimer); giroTimer = setTimeout(function () { ultW = window.innerWidth; ultH = window.innerHeight; maquetar(); }, 150); }
+  window.addEventListener('resize', reacomodar, false);
+  window.addEventListener('orientationchange', reacomodar, false);
+  window.addEventListener('load', reacomodar, false);
+  setInterval(function () { if (window.innerWidth !== ultW || window.innerHeight !== ultH) reacomodar(); }, 500);
 
   // ---------- arranque ----------
   maquetar();
   var g = cargar();
   if (g && g.tipos && g.tipos.length === N) {
-    nivel = g.nivel || 1; puntos = g.puntos || 0; movs = g.movs || movsDe(nivel);
+    nivel = g.nivel || 1; puntos = g.puntos || 0; movs = typeof g.movs === 'number' ? g.movs : movsDe(nivel);
     sonidoOn = g.sonido !== false;
     ponerTablero(g.tipos);
     pintarDatos();

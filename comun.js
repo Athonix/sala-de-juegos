@@ -92,9 +92,18 @@ var J = (function () {
     document.addEventListener('touchmove', function (e) { e.preventDefault(); }, false);
   }
 
+  /* En iOS 9 (sobre todo en modo app) el tamaño de pantalla a veces llega mal al abrir
+     o al girar, y no siempre avisa. Por eso además de escuchar los eventos se revisa
+     el tamaño cada medio segundo y se vuelve a acomodar si cambió. */
+  function ancho() { return window.innerWidth || document.documentElement.clientWidth || 1024; }
+  function alto() { return window.innerHeight || document.documentElement.clientHeight || 768; }
   function alRedimensionar(fn) {
-    var t = null;
-    window.addEventListener('resize', function () { clearTimeout(t); t = setTimeout(fn, 150); }, false);
+    var t = null, w = ancho(), h = alto();
+    function ya() { clearTimeout(t); t = setTimeout(function () { w = ancho(); h = alto(); fn(); }, 150); }
+    window.addEventListener('resize', ya, false);
+    window.addEventListener('orientationchange', ya, false);
+    window.addEventListener('load', ya, false);
+    setInterval(function () { if (ancho() !== w || alto() !== h) ya(); }, 500);
   }
 
   function mover(el, x, y) {
@@ -102,9 +111,27 @@ var J = (function () {
     el.style.transform = 'translate3d(' + x + 'px,' + y + 'px,0)';
   }
 
+  /* Llama fn(x, y, objetivo) al tocar (o al hacer clic con el ratón). */
+  function toque(el, fn) {
+    el.addEventListener('touchstart', function (e) { e.preventDefault(); var t = e.changedTouches[0]; fn(t.clientX, t.clientY, e.target); }, false);
+    el.addEventListener('mousedown', function (e) { fn(e.clientX, e.clientY, e.target); }, false);
+  }
+  /* Busca hacia arriba el elemento que tenga la propiedad indicada. */
+  function subir(t, prop, tope) {
+    while (t && t !== tope && t[prop] === undefined) t = t.parentNode;
+    return t && t[prop] !== undefined ? t : null;
+  }
+  function azar(n) { return Math.floor(Math.random() * n); }
+  function uno(arr) { return arr[azar(arr.length)]; }
+  /* Fotos de la familia que se subieron en el Memorama. */
+  function fotos() { return cargar('abuela-fotos-v1') || []; }
+  function fanfarria() { tono(660, 0.2); setTimeout(function () { tono(880, 0.3); }, 150); setTimeout(function () { tono(1100, 0.35); }, 320); }
+  function triste() { tono(300, 0.25); setTimeout(function () { tono(220, 0.3); }, 160); }
+
   return {
+    toque: toque, subir: subir, azar: azar, uno: uno, fotos: fotos, fanfarria: fanfarria, triste: triste,
     tono: tono, guardar: guardar, cargar: cargar, borrar: borrar, $: $,
     dialogo: dialogo, aviso: aviso, barajar: barajar, iniciarBarra: iniciarBarra,
-    alRedimensionar: alRedimensionar, mover: mover
+    alRedimensionar: alRedimensionar, mover: mover, ancho: ancho, alto: alto
   };
 })();

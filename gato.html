@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="es" manifest="tiendita.appcache">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Gato">
+<link rel="apple-touch-icon" href="iconos/gato.png">
+<title>Gato</title>
+<link rel="stylesheet" href="comun.css">
+<style>
+  #tab { position: absolute; background: #3b2f22; border-radius: 20px; }
+  .c { position: absolute; background: #fffaf0; border-radius: 14px; text-align: center; font-weight: 800; }
+  .c.x { color: #c0392b; }
+  .c.o { color: #2a5d8f; }
+  .c.gana { background: #f6dc9a; }
+  #marcador { position: absolute; left: 0; right: 0; bottom: 18px; text-align: center; font-size: 26px; }
+  #marcador b { font-size: 32px; }
+</style>
+</head>
+<body>
+<div id="barra">
+  <button id="volver" class="btn claro">&#8592; Inicio</button>
+  <button id="sonido" class="btn claro"></button>
+  <div id="titulo">Gato</div>
+  <div id="info">T&uacute; eres la X roja</div>
+</div>
+<div id="tab"></div>
+<div id="marcador"></div>
+<div id="aviso"></div>
+<div id="capa"><div id="caja"><h2 id="ctitulo"></h2><p id="ctexto"></p><div id="cbotones"></div></div></div>
+<script src="comun.js"></script>
+<script>
+(function () {
+  'use strict';
+  var CLAVE = 'abuela-gato-v1';
+  var tab = J.$('tab'), els = [], t = [], turno = 'x', fin = false, empieza = 'x';
+  var cuenta = J.cargar(CLAVE) || { tu: 0, compu: 0, empate: 0 };
+  var LINEAS = [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]];
+
+  function maquetar() {
+    var W = J.ancho(), H = J.alto();
+    var lado = Math.min(W - 40, H - 190);
+    var c = Math.floor((lado - 24) / 3);
+    var total = c * 3 + 24;
+    tab.style.width = total + 'px'; tab.style.height = total + 'px';
+    tab.style.left = Math.floor((W - total) / 2) + 'px';
+    tab.style.top = (90 + Math.floor((H - 170 - total) / 2)) + 'px';
+    for (var i = 0; i < 9; i++) {
+      var d = els[i];
+      d.style.left = (6 + (i % 3) * (c + 6)) + 'px';
+      d.style.top = (6 + Math.floor(i / 3) * (c + 6)) + 'px';
+      d.style.width = c + 'px'; d.style.height = c + 'px';
+      d.style.lineHeight = c + 'px'; d.style.fontSize = Math.floor(c * 0.75) + 'px';
+    }
+  }
+  for (var i = 0; i < 9; i++) { var d = document.createElement('div'); d.className = 'c'; d.pos = i; tab.appendChild(d); els.push(d); }
+
+  function ganador(b) {
+    for (var k = 0; k < 8; k++) {
+      var l = LINEAS[k];
+      if (b[l[0]] && b[l[0]] === b[l[1]] && b[l[1]] === b[l[2]]) return l;
+    }
+    return null;
+  }
+  function lleno(b) { for (var k = 0; k < 9; k++) if (!b[k]) return false; return true; }
+
+  // minimax completo (el tablero es chico)
+  function valor(b, quien) {
+    var g = ganador(b);
+    if (g) return b[g[0]] === 'o' ? 10 : -10;
+    if (lleno(b)) return 0;
+    var mejor = quien === 'o' ? -99 : 99;
+    for (var k = 0; k < 9; k++) {
+      if (b[k]) continue;
+      b[k] = quien;
+      var v = valor(b, quien === 'o' ? 'x' : 'o');
+      b[k] = '';
+      if (quien === 'o' ? v > mejor : v < mejor) mejor = v;
+    }
+    return mejor;
+  }
+  function jugadaCompu() {
+    var libres = [], k;
+    for (k = 0; k < 9; k++) if (!t[k]) libres.push(k);
+    // a veces se distrae, para que la abuela pueda ganar
+    if (Math.random() < 0.3) return J.uno(libres);
+    var mejor = -99, opciones = [];
+    for (k = 0; k < libres.length; k++) {
+      t[libres[k]] = 'o';
+      var v = valor(t, 'x');
+      t[libres[k]] = '';
+      if (v > mejor) { mejor = v; opciones = [libres[k]]; } else if (v === mejor) opciones.push(libres[k]);
+    }
+    return J.uno(opciones);
+  }
+
+  function pintar() {
+    for (var k = 0; k < 9; k++) {
+      els[k].innerHTML = t[k] === 'x' ? 'X' : t[k] === 'o' ? 'O' : '';
+      els[k].className = 'c ' + t[k];
+    }
+    J.$('marcador').innerHTML = 'T&uacute;: <b>' + cuenta.tu + '</b> &nbsp;&nbsp; Compu: <b>' + cuenta.compu + '</b> &nbsp;&nbsp; Empates: <b>' + cuenta.empate + '</b>';
+  }
+
+  function revisar() {
+    var g = ganador(t);
+    if (g || lleno(t)) {
+      fin = true;
+      var msg;
+      if (g) {
+        for (var k = 0; k < 3; k++) els[g[k]].className += ' gana';
+        if (t[g[0]] === 'x') { cuenta.tu++; msg = '¡Ganaste! 🎉'; J.fanfarria(); }
+        else { cuenta.compu++; msg = 'Ganó la compu'; J.triste(); }
+      } else { cuenta.empate++; msg = 'Empate'; J.tono(440, 0.2); }
+      J.guardar(CLAVE, cuenta);
+      J.$('marcador').innerHTML = 'T&uacute;: <b>' + cuenta.tu + '</b> &nbsp;&nbsp; Compu: <b>' + cuenta.compu + '</b> &nbsp;&nbsp; Empates: <b>' + cuenta.empate + '</b>';
+      setTimeout(function () { J.dialogo(msg, '', [{ texto: 'Otra vez', accion: nueva }]); }, 700);
+      return true;
+    }
+    return false;
+  }
+
+  function nueva() {
+    t = ['', '', '', '', '', '', '', '', ''];
+    fin = false;
+    empieza = empieza === 'x' ? 'o' : 'x';
+    turno = empieza;
+    pintar();
+    if (turno === 'o') { J.$('info').innerHTML = 'Empieza la compu&hellip;'; setTimeout(compu, 600); }
+    else J.$('info').innerHTML = 'Te toca. T&uacute; eres la X roja';
+  }
+
+  function compu() {
+    if (fin) return;
+    var k = jugadaCompu();
+    t[k] = 'o'; J.tono(330, 0.1, 'triangle');
+    pintar();
+    if (!revisar()) { turno = 'x'; J.$('info').innerHTML = 'Te toca. T&uacute; eres la X roja'; }
+  }
+
+  J.toque(tab, function (x, y, obj) {
+    var el = J.subir(obj, 'pos', tab);
+    if (!el || fin || turno !== 'x' || t[el.pos]) return;
+    t[el.pos] = 'x'; J.tono(520, 0.1, 'triangle');
+    pintar();
+    if (revisar()) return;
+    turno = 'o'; J.$('info').innerHTML = 'Piensa la compu&hellip;';
+    setTimeout(compu, 550);
+  });
+
+  J.iniciarBarra();
+  J.alRedimensionar(maquetar);
+  maquetar();
+  empieza = 'o';
+  nueva();
+})();
+</script>
+</body>
+</html>

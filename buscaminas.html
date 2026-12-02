@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="es" manifest="tiendita.appcache">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Minas">
+<link rel="apple-touch-icon" href="iconos/buscaminas.png">
+<title>Buscaminas</title>
+<link rel="stylesheet" href="comun.css">
+<style>
+  #tab { position: absolute; background: #3b2f22; border-radius: 12px; }
+  .c { position: absolute; background: #8fbf6a; border-radius: 6px; text-align: center; font-weight: 800; box-shadow: inset 0 -4px 0 rgba(0,0,0,0.15); }
+  .c.ab { background: #f6ecd6; box-shadow: none; }
+  .c.boom { background: #e46a5e; }
+  .n1 { color: #2a5d8f; } .n2 { color: #3d7a36; } .n3 { color: #c0392b; } .n4 { color: #5b3b8c; }
+  .n5 { color: #8e2a20; } .n6 { color: #1f7a7a; } .n7 { color: #000; } .n8 { color: #666; }
+  #modos { position: absolute; left: 0; right: 0; text-align: center; }
+  #modos .btn { margin: 0 8px; font-size: 24px; padding: 14px 26px; }
+  #modos .btn.act { background: #d9822b; color: #fff; }
+  #niveles { position: absolute; left: 0; right: 0; top: 150px; text-align: center; display: none; }
+  #niveles h2 { font-size: 32px; margin-bottom: 24px; }
+  #niveles .btn { display: block; width: 360px; margin: 0 auto 18px auto; font-size: 26px; padding: 20px; }
+</style>
+</head>
+<body>
+<div id="barra">
+  <button id="volver" class="btn claro">&#8592; Inicio</button>
+  <button id="sonido" class="btn claro"></button>
+  <div id="titulo">Buscaminas</div>
+  <div id="info"></div>
+</div>
+<div id="tab"></div>
+<div id="modos"><button class="btn act" id="mAbrir">&#128070; Abrir</button><button class="btn claro" id="mBandera">&#128681; Poner bandera</button></div>
+<div id="niveles">
+  <h2>Elige el tama&ntilde;o</h2>
+  <button class="btn" data-n="8" data-m="8">Chico (8 minas)</button>
+  <button class="btn" data-n="10" data-m="14">Mediano (14 minas)</button>
+  <button class="btn" data-n="12" data-m="22">Grande (22 minas)</button>
+</div>
+<div id="aviso"></div>
+<div id="capa"><div id="caja"><h2 id="ctitulo"></h2><p id="ctexto"></p><div id="cbotones"></div></div></div>
+<script src="comun.js"></script>
+<script>
+(function () {
+  'use strict';
+  var tab = J.$('tab'), N = 8, MINAS = 8, mina = [], abierta = [], bandera = [], els = [], primera = true, fin = false, modoBandera = false;
+
+  function vecinos(i) {
+    var f = Math.floor(i / N), c = i % N, r = [];
+    for (var df = -1; df <= 1; df++) for (var dc = -1; dc <= 1; dc++) {
+      if (!df && !dc) continue;
+      var a = f + df, b = c + dc;
+      if (a >= 0 && a < N && b >= 0 && b < N) r.push(a * N + b);
+    }
+    return r;
+  }
+  function cuantas(i) { var v = vecinos(i), n = 0; for (var k = 0; k < v.length; k++) if (mina[v[k]]) n++; return n; }
+
+  function maquetar() {
+    if (!els.length) return;
+    var W = J.ancho(), H = J.alto();
+    var l = Math.min(W - 30, H - 200);
+    var c = Math.floor((l - 8) / N), total = c * N + 8;
+    tab.style.width = tab.style.height = total + 'px';
+    tab.style.left = Math.floor((W - total) / 2) + 'px';
+    tab.style.top = '86px';
+    J.$('modos').style.top = (96 + total) + 'px';
+    for (var i = 0; i < els.length; i++) {
+      var e = els[i];
+      e.style.left = (4 + (i % N) * c + 2) + 'px'; e.style.top = (4 + Math.floor(i / N) * c + 2) + 'px';
+      e.style.width = e.style.height = e.style.lineHeight = (c - 4) + 'px';
+      e.style.fontSize = Math.floor(c * 0.55) + 'px';
+    }
+  }
+
+  function empezar(n, m) {
+    N = n; MINAS = m; primera = true; fin = false;
+    mina = []; abierta = []; bandera = [];
+    tab.innerHTML = ''; els = [];
+    for (var i = 0; i < N * N; i++) {
+      mina.push(false); abierta.push(false); bandera.push(false);
+      var d = document.createElement('div'); d.className = 'c'; d.pos = i; tab.appendChild(d); els.push(d);
+    }
+    J.$('niveles').style.display = 'none';
+    tab.style.display = 'block'; J.$('modos').style.display = 'block';
+    ponerModo(false);
+    maquetar(); pintar();
+  }
+  function sembrar(evitar) {
+    var prohibidas = vecinos(evitar).concat([evitar]), puestas = 0;
+    while (puestas < MINAS) {
+      var k = J.azar(N * N);
+      if (mina[k] || prohibidas.indexOf(k) >= 0) continue;
+      mina[k] = true; puestas++;
+    }
+  }
+  function pintar() {
+    var nb = 0;
+    for (var i = 0; i < els.length; i++) {
+      var e = els[i];
+      if (bandera[i]) nb++;
+      if (abierta[i]) {
+        if (mina[i]) { e.className = 'c ab boom'; e.innerHTML = '&#128163;'; }
+        else { var n = cuantas(i); e.className = 'c ab n' + n; e.innerHTML = n || ''; }
+      } else { e.className = 'c'; e.innerHTML = bandera[i] ? '&#128681;' : ''; }
+    }
+    J.$('info').innerHTML = 'Minas: ' + MINAS + ' &nbsp; Banderas: ' + nb;
+  }
+  function abrir(i) {
+    var pila = [i];
+    while (pila.length) {
+      var k = pila.pop();
+      if (abierta[k] || bandera[k]) continue;
+      abierta[k] = true;
+      if (!mina[k] && cuantas(k) === 0) pila = pila.concat(vecinos(k));
+    }
+  }
+  function revisar() {
+    for (var i = 0; i < N * N; i++) if (!mina[i] && !abierta[i]) return;
+    fin = true; J.fanfarria();
+    for (i = 0; i < N * N; i++) if (mina[i]) bandera[i] = true;
+    pintar();
+    setTimeout(function () { J.dialogo('¡Lo lograste! 🎉', 'Encontraste todas las minas.', [{ texto: 'Otra vez', accion: elegir }]); }, 500);
+  }
+  function tocar(i) {
+    if (fin) return;
+    if (modoBandera) {
+      if (abierta[i]) return;
+      bandera[i] = !bandera[i]; J.tono(700, 0.05); pintar(); return;
+    }
+    if (bandera[i]) { J.aviso('Quita la bandera primero'); return; }
+    if (abierta[i]) return;
+    if (primera) { sembrar(i); primera = false; }
+    if (mina[i]) {
+      fin = true;
+      for (var k = 0; k < N * N; k++) if (mina[k]) abierta[k] = true;
+      pintar(); J.triste();
+      setTimeout(function () { J.dialogo('¡Bum! 💥', 'Era una mina. ¿Otra vez?', [{ texto: 'Otra vez', accion: elegir }]); }, 900);
+      return;
+    }
+    abrir(i); J.tono(520, 0.05, 'triangle'); pintar(); revisar();
+  }
+  function ponerModo(b) {
+    modoBandera = b;
+    J.$('mAbrir').className = 'btn ' + (b ? 'claro' : 'act');
+    J.$('mBandera').className = 'btn ' + (b ? 'act' : 'claro');
+  }
+  function elegir() {
+    tab.style.display = 'none'; J.$('modos').style.display = 'none';
+    J.$('niveles').style.display = 'block'; J.$('info').innerHTML = '';
+  }
+
+  J.toque(tab, function (x, y, obj) { var e = J.subir(obj, 'pos', tab); if (e) tocar(e.pos); });
+  J.$('mAbrir').onclick = function () { ponerModo(false); };
+  J.$('mBandera').onclick = function () { ponerModo(true); };
+  var bs = J.$('niveles').getElementsByTagName('button');
+  for (var k = 0; k < bs.length; k++) bs[k].onclick = function () { empezar(+this.getAttribute('data-n'), +this.getAttribute('data-m')); };
+
+  J.iniciarBarra();
+  J.alRedimensionar(maquetar);
+  elegir();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="es" manifest="tiendita.appcache">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Cuatro">
+<link rel="apple-touch-icon" href="iconos/cuatro.png">
+<title>Cuatro en l&iacute;nea</title>
+<link rel="stylesheet" href="comun.css">
+<style>
+  #tab { position: absolute; background: #2a5d8f; border-radius: 22px; overflow: hidden; }
+  .hueco { position: absolute; border-radius: 50%; background: #f4ecdd; }
+  .ficha { position: absolute; left: 0; top: 0; border-radius: 50%;
+    -webkit-transition: -webkit-transform 0.35s cubic-bezier(.5,0,1,1); transition: transform 0.35s cubic-bezier(.5,0,1,1); }
+  .ficha.r { background: #d0453a; box-shadow: inset 0 -6px 0 rgba(0,0,0,0.18); }
+  .ficha.a { background: #f2c230; box-shadow: inset 0 -6px 0 rgba(0,0,0,0.15); }
+  .ficha.gana { box-shadow: 0 0 0 6px #fff inset; }
+  #marcador { position: absolute; left: 0; right: 0; bottom: 14px; text-align: center; font-size: 24px; }
+</style>
+</head>
+<body>
+<div id="barra">
+  <button id="volver" class="btn claro">&#8592; Inicio</button>
+  <button id="sonido" class="btn claro"></button>
+  <div id="titulo">Cuatro en l&iacute;nea</div>
+  <div id="info">Toca una columna para soltar tu ficha roja</div>
+</div>
+<div id="tab"></div>
+<div id="marcador"></div>
+<div id="aviso"></div>
+<div id="capa"><div id="caja"><h2 id="ctitulo"></h2><p id="ctexto"></p><div id="cbotones"></div></div></div>
+<script src="comun.js"></script>
+<script>
+(function () {
+  'use strict';
+  var C = 7, F = 6, CLAVE = 'abuela-cuatro-v1';
+  var tab = J.$('tab'), t = [], fichas = [], celda = 60, ocupado = false, fin = false, empieza = 2;
+  var cuenta = J.cargar(CLAVE) || { tu: 0, compu: 0 };
+
+  function maquetar() {
+    var W = J.ancho(), H = J.alto();
+    celda = Math.floor(Math.min((W - 40) / C, (H - 170) / F));
+    tab.style.width = (celda * C) + 'px'; tab.style.height = (celda * F) + 'px';
+    tab.style.left = Math.floor((W - celda * C) / 2) + 'px';
+    tab.style.top = (86 + Math.floor((H - 150 - celda * F) / 2)) + 'px';
+    var hs = tab.querySelectorAll('.hueco');
+    for (var i = 0; i < hs.length; i++) tab.removeChild(hs[i]);
+    for (var f = 0; f < F; f++) for (var c = 0; c < C; c++) {
+      var h = document.createElement('div'); h.className = 'hueco';
+      h.style.left = (c * celda + celda * 0.08) + 'px'; h.style.top = (f * celda + celda * 0.08) + 'px';
+      h.style.width = h.style.height = Math.floor(celda * 0.84) + 'px';
+      tab.insertBefore(h, tab.firstChild);
+    }
+    for (i = 0; i < fichas.length; i++) colocar(fichas[i].el, fichas[i].f, fichas[i].c, true);
+  }
+  function colocar(el, f, c, sinAnim) {
+    var d = Math.floor(celda * 0.84);
+    el.style.width = el.style.height = d + 'px';
+    if (sinAnim) { el.style.webkitTransition = 'none'; el.style.transition = 'none'; }
+    J.mover(el, c * celda + celda * 0.08, f * celda + celda * 0.08);
+    if (sinAnim) { el.offsetWidth; el.style.webkitTransition = ''; el.style.transition = ''; }
+  }
+
+  function fila(b, c) { for (var f = F - 1; f >= 0; f--) if (!b[f][c]) return f; return -1; }
+  function linea(b, f, c) {
+    var v = b[f][c], dirs = [[0, 1], [1, 0], [1, 1], [1, -1]];
+    for (var k = 0; k < 4; k++) {
+      var celdas = [[f, c]], df = dirs[k][0], dc = dirs[k][1], i;
+      for (i = 1; i < 4; i++) { var a = f + df * i, b2 = c + dc * i; if (a < 0 || a >= F || b2 < 0 || b2 >= C || b[a][b2] !== v) break; celdas.push([a, b2]); }
+      for (i = 1; i < 4; i++) { a = f - df * i; b2 = c - dc * i; if (a < 0 || a >= F || b2 < 0 || b2 >= C || b[a][b2] !== v) break; celdas.push([a, b2]); }
+      if (celdas.length >= 4) return celdas;
+    }
+    return null;
+  }
+  function puntuar(b) {
+    // cuenta ventanas de 4 con piezas de un solo color
+    var s = 0, f, c, k, dirs = [[0, 1], [1, 0], [1, 1], [1, -1]];
+    for (f = 0; f < F; f++) for (c = 0; c < C; c++) for (k = 0; k < 4; k++) {
+      var ef = f + dirs[k][0] * 3, ec = c + dirs[k][1] * 3;
+      if (ef < 0 || ef >= F || ec < 0 || ec >= C) continue;
+      var mias = 0, suyas = 0;
+      for (var i = 0; i < 4; i++) { var v = b[f + dirs[k][0] * i][c + dirs[k][1] * i]; if (v === 2) mias++; else if (v === 1) suyas++; }
+      if (mias && !suyas) s += mias === 3 ? 6 : mias === 2 ? 2 : 0;
+      if (suyas && !mias) s -= suyas === 3 ? 8 : suyas === 2 ? 2 : 0;
+    }
+    for (f = 0; f < F; f++) { if (b[f][3] === 2) s += 2; else if (b[f][3] === 1) s -= 2; }
+    return s;
+  }
+  var ORDEN = [3, 2, 4, 1, 5, 0, 6];
+  function minimax(b, prof, alfa, beta, quien) {
+    var hay = false;
+    for (var k = 0; k < C; k++) if (fila(b, ORDEN[k]) >= 0) { hay = true; break; }
+    if (!hay) return 0;
+    if (prof === 0) return puntuar(b);
+    var mejor = quien === 2 ? -1e9 : 1e9;
+    for (k = 0; k < C; k++) {
+      var c = ORDEN[k], f = fila(b, c);
+      if (f < 0) continue;
+      b[f][c] = quien;
+      var v = linea(b, f, c) ? (quien === 2 ? 100000 + prof : -100000 - prof) : minimax(b, prof - 1, alfa, beta, 3 - quien);
+      b[f][c] = 0;
+      if (quien === 2) { if (v > mejor) mejor = v; if (v > alfa) alfa = v; }
+      else { if (v < mejor) mejor = v; if (v < beta) beta = v; }
+      if (alfa >= beta) break;
+    }
+    return mejor;
+  }
+  function elegir() {
+    var prof = Math.random() < 0.25 ? 1 : 4;   // a veces juega más simple
+    var mejor = -1e9, ops = [];
+    for (var k = 0; k < C; k++) {
+      var c = ORDEN[k], f = fila(t, c);
+      if (f < 0) continue;
+      t[f][c] = 2;
+      var v = linea(t, f, c) ? 1e6 : minimax(t, prof - 1, -1e9, 1e9, 1);
+      t[f][c] = 0;
+      if (v > mejor) { mejor = v; ops = [c]; } else if (v === mejor) ops.push(c);
+    }
+    return J.uno(ops);
+  }
+
+  function soltar(c, quien, luego) {
+    var f = fila(t, c);
+    if (f < 0) return false;
+    t[f][c] = quien;
+    var el = document.createElement('div');
+    el.className = 'ficha ' + (quien === 1 ? 'r' : 'a');
+    tab.appendChild(el);
+    colocar(el, -1, c, true);
+    el.offsetWidth;
+    colocar(el, f, c);
+    fichas.push({ el: el, f: f, c: c });
+    ocupado = true;
+    setTimeout(function () {
+      J.tono(quien === 1 ? 300 : 240, 0.08, 'triangle');
+      var g = linea(t, f, c);
+      if (g) { terminar(g, quien); return; }
+      var lleno = true;
+      for (var k = 0; k < C; k++) if (fila(t, k) >= 0) lleno = false;
+      if (lleno) { terminar(null, 0); return; }
+      ocupado = false;
+      luego();
+    }, 380);
+    return true;
+  }
+  function fichaEn(f, c) { for (var i = 0; i < fichas.length; i++) if (fichas[i].f === f && fichas[i].c === c) return fichas[i].el; return null; }
+  function terminar(g, quien) {
+    fin = true; ocupado = true;
+    if (g) for (var i = 0; i < g.length; i++) fichaEn(g[i][0], g[i][1]).className += ' gana';
+    var tit;
+    if (quien === 1) { cuenta.tu++; tit = '¡Ganaste! 🎉'; J.fanfarria(); }
+    else if (quien === 2) { cuenta.compu++; tit = 'Ganó la compu'; J.triste(); }
+    else tit = 'Empate';
+    J.guardar(CLAVE, cuenta); marcador();
+    setTimeout(function () { J.dialogo(tit, '', [{ texto: 'Otra vez', accion: nueva }]); }, 900);
+  }
+  function marcador() { J.$('marcador').innerHTML = 'T&uacute;: <b>' + cuenta.tu + '</b> &nbsp;&nbsp; Compu: <b>' + cuenta.compu + '</b>'; }
+  function turnoCompu() {
+    J.$('info').innerHTML = 'Piensa la compu&hellip;';
+    setTimeout(function () { soltar(elegir(), 2, function () { J.$('info').innerHTML = 'Te toca: toca una columna'; }); }, 350);
+  }
+
+  function nueva() {
+    for (var i = 0; i < fichas.length; i++) tab.removeChild(fichas[i].el);
+    fichas = []; t = [];
+    for (var f = 0; f < F; f++) { t.push([]); for (var c = 0; c < C; c++) t[f].push(0); }
+    fin = false; ocupado = false;
+    empieza = 3 - empieza;
+    marcador();
+    if (empieza === 2) turnoCompu(); else J.$('info').innerHTML = 'Te toca: toca una columna';
+  }
+
+  J.toque(tab, function (x) {
+    if (ocupado || fin) return;
+    var c = Math.floor((x - tab.getBoundingClientRect().left) / celda);
+    if (c < 0 || c >= C) return;
+    if (!soltar(c, 1, turnoCompu)) J.aviso('Esa columna está llena');
+  });
+
+  J.iniciarBarra();
+  J.alRedimensionar(maquetar);
+  maquetar();
+  nueva();
+})();
+</script>
+</body>
+</html>

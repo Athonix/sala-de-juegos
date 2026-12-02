@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="es" manifest="tiendita.appcache">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Deslizar">
+<link rel="apple-touch-icon" href="iconos/deslizar.png">
+<title>Rompecabezas deslizante</title>
+<link rel="stylesheet" href="comun.css">
+<style>
+  #tab { position: absolute; background: #3b2f22; border-radius: 16px; }
+  .p { position: absolute; left: 0; top: 0; border-radius: 10px; text-align: center; font-weight: 800; color: #fff;
+    background-color: #d9822b; box-shadow: inset 0 -6px 0 rgba(0,0,0,0.15);
+    -webkit-transition: -webkit-transform 0.18s; transition: transform 0.18s; }
+  .p.foto { background-color: #fff; box-shadow: none; color: rgba(255,255,255,0.85); text-shadow: 0 1px 3px rgba(0,0,0,0.6); }
+  #menu { position: absolute; left: 0; right: 0; top: 130px; text-align: center; display: none; }
+  #menu h2 { font-size: 30px; margin-bottom: 20px; }
+  #menu .btn { width: 300px; margin: 0 8px 16px 8px; font-size: 24px; padding: 18px; }
+  #menu p { font-size: 20px; color: #7a6650; margin-top: 10px; }
+  #abajo { position: absolute; left: 0; right: 0; text-align: center; }
+</style>
+</head>
+<body>
+<div id="barra">
+  <button id="volver" class="btn claro">&#8592; Inicio</button>
+  <button id="sonido" class="btn claro"></button>
+  <div id="titulo">Deslizar</div>
+  <div id="info"></div>
+</div>
+<div id="tab"></div>
+<div id="abajo"><button class="btn claro" id="otro">Elegir otro</button></div>
+<div id="menu">
+  <h2>Elige el rompecabezas</h2>
+  <div><button class="btn" data-n="3" data-f="0">3 &times; 3 con n&uacute;meros</button><button class="btn" data-n="4" data-f="0">4 &times; 4 con n&uacute;meros</button></div>
+  <div id="conFotos"><button class="btn" data-n="3" data-f="1">3 &times; 3 con una foto</button><button class="btn" data-n="4" data-f="1">4 &times; 4 con una foto</button></div>
+  <p id="sinFotos">Para jugar con fotos de la familia, s&uacute;belas primero en el Memorama.</p>
+</div>
+<div id="aviso"></div>
+<div id="capa"><div id="caja"><h2 id="ctitulo"></h2><p id="ctexto"></p><div id="cbotones"></div></div></div>
+<script src="comun.js"></script>
+<script>
+(function () {
+  'use strict';
+  var tab = J.$('tab'), N = 3, pos = [], els = [], hueco = 0, cel = 100, foto = null, movs = 0, jugando = false;
+  var COLORES = ['#d9822b', '#3d7a36', '#2a5d8f', '#b0503f', '#7a5a9a', '#2f8a8a'];
+
+  function maquetar() {
+    if (!jugando) return;
+    var W = J.ancho(), H = J.alto();
+    var l = Math.min(W - 40, H - 190);
+    cel = Math.floor((l - 12) / N);
+    var total = cel * N + 12;
+    tab.style.width = tab.style.height = total + 'px';
+    tab.style.left = Math.floor((W - total) / 2) + 'px'; tab.style.top = '88px';
+    J.$('abajo').style.top = (104 + total) + 'px';
+    for (var i = 0; i < els.length; i++) {
+      var e = els[i];
+      e.style.width = e.style.height = e.style.lineHeight = (cel - 6) + 'px';
+      e.style.fontSize = Math.floor(cel * (foto ? 0.3 : 0.5)) + 'px';
+      if (foto) {
+        e.style.backgroundSize = (cel * N) + 'px ' + (cel * N) + 'px';
+        e.style.backgroundPosition = (-(e.num % N) * cel - 3) + 'px ' + (-Math.floor(e.num / N) * cel - 3) + 'px';
+      }
+    }
+    colocar(true);
+  }
+  function colocar(sinAnim) {
+    for (var k = 0; k < pos.length; k++) {
+      var num = pos[k];
+      if (num < 0) continue;
+      var e = els[num];
+      if (sinAnim) { e.style.webkitTransition = 'none'; e.style.transition = 'none'; }
+      J.mover(e, 6 + (k % N) * cel + 3, 6 + Math.floor(k / N) * cel + 3);
+      if (sinAnim) { e.offsetWidth; e.style.webkitTransition = ''; e.style.transition = ''; }
+    }
+  }
+  function mover(k) {
+    // mueve una ficha (o una fila de fichas) hacia el hueco
+    var fk = Math.floor(k / N), ck = k % N, fh = Math.floor(hueco / N), ch = hueco % N;
+    if (fk !== fh && ck !== ch) return false;
+    var paso = fk === fh ? (ck < ch ? -1 : 1) : (fk < fh ? -N : N);
+    while (hueco !== k) { var sig = hueco + paso; pos[hueco] = pos[sig]; pos[sig] = -1; hueco = sig; }
+    return true;
+  }
+  function revuelto() {
+    for (var k = 0; k < N * N - 1; k++) if (pos[k] !== k) return true;
+    return false;
+  }
+  function empezar(n, conFoto) {
+    N = n; jugando = true; movs = 0;
+    var fs = J.fotos();
+    foto = conFoto && fs.length ? J.uno(fs) : null;
+    tab.innerHTML = ''; els = []; pos = [];
+    var color = J.uno(COLORES);
+    for (var i = 0; i < N * N - 1; i++) {
+      var e = document.createElement('div');
+      e.className = 'p' + (foto ? ' foto' : '');
+      e.num = i; e.innerHTML = i + 1;
+      if (foto) e.style.backgroundImage = 'url(' + foto + ')'; else e.style.backgroundColor = color;
+      e.style.pointerEvents = 'none';
+      tab.appendChild(e); els.push(e); pos.push(i);
+    }
+    pos.push(-1); hueco = N * N - 1;
+    // revolver con movimientos válidos para que siempre tenga solución
+    var ant = -1;
+    for (var m = 0; m < N * N * 30 || !revuelto(); m++) {
+      var f = Math.floor(hueco / N), c = hueco % N, ops = [];
+      if (f > 0) ops.push(hueco - N); if (f < N - 1) ops.push(hueco + N);
+      if (c > 0) ops.push(hueco - 1); if (c < N - 1) ops.push(hueco + 1);
+      var k;
+      do { k = J.uno(ops); } while (k === ant && ops.length > 1);
+      ant = hueco; mover(k);
+    }
+    J.$('menu').style.display = 'none'; tab.style.display = 'block'; J.$('abajo').style.display = 'block';
+    info(); maquetar();
+  }
+  function info() { J.$('info').innerHTML = 'Movimientos: ' + movs; }
+  function elegir() {
+    jugando = false;
+    tab.style.display = 'none'; J.$('abajo').style.display = 'none'; J.$('menu').style.display = 'block';
+    var hay = J.fotos().length > 0;
+    J.$('conFotos').style.display = hay ? 'block' : 'none';
+    J.$('sinFotos').style.display = hay ? 'none' : 'block';
+    J.$('info').innerHTML = '';
+  }
+
+  J.toque(tab, function (x, y) {
+    if (!jugando) return;
+    var r = tab.getBoundingClientRect();
+    var c = Math.floor((x - r.left - 6) / cel), f = Math.floor((y - r.top - 6) / cel);
+    if (c < 0 || f < 0 || c >= N || f >= N) return;
+    if (!mover(f * N + c)) return;
+    movs++; info(); colocar(); J.tono(480, 0.04, 'triangle');
+    if (!revuelto()) {
+      jugando = false; J.fanfarria();
+      setTimeout(function () { J.dialogo('¡Armado! 🎉', 'Lo resolviste en ' + movs + ' movimientos.', [{ texto: 'Otro', accion: elegir }]); }, 400);
+    }
+  });
+  J.$('otro').onclick = elegir;
+  var bs = J.$('menu').getElementsByTagName('button');
+  for (var k = 0; k < bs.length; k++) bs[k].onclick = function () { empezar(+this.getAttribute('data-n'), this.getAttribute('data-f') === '1'); };
+
+  J.iniciarBarra();
+  J.alRedimensionar(maquetar);
+  elegir();
+})();
+</script>
+</body>
+</html>

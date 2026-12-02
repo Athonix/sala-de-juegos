@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="es" manifest="tiendita.appcache">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Ladrillos">
+<link rel="apple-touch-icon" href="iconos/ladrillos.png">
+<title>Rompe ladrillos</title>
+<link rel="stylesheet" href="comun.css">
+<style>
+  body { background: #24324a; }
+  #barra #titulo, #barra #info { color: #fffaf0; }
+  #lienzo { position: absolute; left: 0; top: 0; }
+  #barra { z-index: 5; }
+  #inicio { position: absolute; left: 0; right: 0; top: 40%; text-align: center; z-index: 6; color: #fffaf0; }
+  #inicio p { font-size: 26px; margin-bottom: 20px; line-height: 1.4; }
+  #inicio .btn { font-size: 30px; padding: 22px 46px; }
+</style>
+</head>
+<body>
+<canvas id="lienzo"></canvas>
+<div id="barra">
+  <button id="volver" class="btn claro">&#8592; Inicio</button>
+  <button id="sonido" class="btn claro"></button>
+  <div id="titulo">Rompe ladrillos</div>
+  <div id="info"></div>
+</div>
+<div id="inicio"><p>Mueve la tabla con el dedo para que la pelota<br>no se caiga y rompa todos los ladrillos.</p><button class="btn" id="empezar">Empezar</button></div>
+<div id="aviso"></div>
+<div id="capa"><div id="caja"><h2 id="ctitulo"></h2><p id="ctexto"></p><div id="cbotones"></div></div></div>
+<script src="comun.js"></script>
+<script>
+(function () {
+  'use strict';
+  var CLAVE = 'abuela-ladrillos-v1';
+  var COLORES = ['#e0533f', '#f0a830', '#f2d03b', '#5bb35a', '#3d8fd1', '#9a6ad1'];
+  var lienzo = J.$('lienzo'), ctx = lienzo.getContext('2d'), W = 0, H = 0;
+  var tabla = { x: 0, w: 160, h: 18, y: 0 }, bola = { x: 0, y: 0, vx: 0, vy: 0, r: 12, pegada: true };
+  var ladrillos = [], vidas = 3, nivel = 1, puntos = 0, jugando = false, ultimo = 0, objetivoX = null;
+  var record = (J.cargar(CLAVE) || {}).record || 0;
+
+  function maquetar() {
+    W = J.ancho(); H = J.alto();
+    lienzo.width = W; lienzo.height = H; lienzo.style.width = W + 'px'; lienzo.style.height = H + 'px';
+    tabla.w = Math.max(140, W * 0.2); tabla.h = Math.max(16, H * 0.025); tabla.y = H - 70;
+    bola.r = Math.max(10, Math.min(W, H) * 0.017);
+    if (!ladrillos.length || !jugando) armar();
+    dibujar();
+  }
+  function armar() {
+    ladrillos = [];
+    var filas = Math.min(7, 3 + nivel), cols = 8, m = 8, ancho = (W - 40 - m * (cols - 1)) / cols, alto = Math.max(26, H * 0.04);
+    for (var f = 0; f < filas; f++) for (var c = 0; c < cols; c++)
+      ladrillos.push({ x: 20 + c * (ancho + m), y: 110 + f * (alto + m), w: ancho, h: alto, col: COLORES[f % COLORES.length], vivo: true });
+    tabla.x = W / 2 - tabla.w / 2; pegar();
+  }
+  function pegar() { bola.pegada = true; bola.x = tabla.x + tabla.w / 2; bola.y = tabla.y - bola.r - 1; }
+  function lanzar() {
+    if (!bola.pegada) return;
+    var vel = Math.min(W, H) * (0.75 + nivel * 0.07);
+    var a = -Math.PI / 2 + (Math.random() - 0.5) * 0.8;
+    bola.vx = Math.cos(a) * vel; bola.vy = Math.sin(a) * vel; bola.pegada = false;
+  }
+  function info() { J.$('info').innerHTML = 'Nivel ' + nivel + ' &nbsp; Puntos: ' + puntos + ' &nbsp; ' + (vidas > 0 ? new Array(vidas + 1).join('❤️') : '') + ' &nbsp; Récord: ' + record; }
+
+  function paso(dt) {
+    if (objetivoX !== null) {
+      var dest = objetivoX - tabla.w / 2;
+      tabla.x += (dest - tabla.x) * Math.min(1, dt * 18);
+      tabla.x = Math.max(0, Math.min(W - tabla.w, tabla.x));
+    }
+    if (bola.pegada) { pegar(); return; }
+    bola.x += bola.vx * dt; bola.y += bola.vy * dt;
+    if (bola.x < bola.r) { bola.x = bola.r; bola.vx = Math.abs(bola.vx); J.tono(300, 0.03); }
+    if (bola.x > W - bola.r) { bola.x = W - bola.r; bola.vx = -Math.abs(bola.vx); J.tono(300, 0.03); }
+    if (bola.y < 90 + bola.r) { bola.y = 90 + bola.r; bola.vy = Math.abs(bola.vy); J.tono(300, 0.03); }
+    // tabla
+    if (bola.vy > 0 && bola.y + bola.r >= tabla.y && bola.y - bola.r < tabla.y + tabla.h && bola.x > tabla.x - bola.r && bola.x < tabla.x + tabla.w + bola.r) {
+      var rel = (bola.x - (tabla.x + tabla.w / 2)) / (tabla.w / 2);
+      var vel = Math.sqrt(bola.vx * bola.vx + bola.vy * bola.vy);
+      var a = -Math.PI / 2 + rel * 1.0;
+      bola.vx = Math.cos(a) * vel; bola.vy = Math.sin(a) * vel; bola.y = tabla.y - bola.r;
+      J.tono(440, 0.05, 'triangle');
+    }
+    // ladrillos
+    for (var i = 0; i < ladrillos.length; i++) {
+      var l = ladrillos[i];
+      if (!l.vivo) continue;
+      var cx = Math.max(l.x, Math.min(bola.x, l.x + l.w)), cy = Math.max(l.y, Math.min(bola.y, l.y + l.h));
+      var dx = bola.x - cx, dy = bola.y - cy;
+      if (dx * dx + dy * dy <= bola.r * bola.r) {
+        l.vivo = false; puntos += 10; info();
+        if (Math.abs(dx) > Math.abs(dy)) bola.vx = -bola.vx; else bola.vy = -bola.vy;
+        J.tono(600 + (i % 8) * 40, 0.06, 'square');
+        break;
+      }
+    }
+    if (bola.y - bola.r > H) {
+      vidas--; info();
+      if (vidas <= 0) { terminar(false); return; }
+      J.triste(); J.aviso('¡Se cayó! Toca para lanzar'); pegar();
+    }
+    var quedan = 0; for (i = 0; i < ladrillos.length; i++) if (ladrillos[i].vivo) quedan++;
+    if (!quedan) terminar(true);
+  }
+  function dibujar() {
+    ctx.clearRect(0, 0, W, H);
+    for (var i = 0; i < ladrillos.length; i++) {
+      var l = ladrillos[i]; if (!l.vivo) continue;
+      ctx.fillStyle = l.col; ctx.fillRect(l.x, l.y, l.w, l.h);
+      ctx.fillStyle = 'rgba(255,255,255,0.25)'; ctx.fillRect(l.x, l.y, l.w, 5);
+    }
+    ctx.fillStyle = '#fffaf0'; ctx.fillRect(tabla.x, tabla.y, tabla.w, tabla.h);
+    ctx.fillStyle = '#f2c230'; ctx.beginPath(); ctx.arc(bola.x, bola.y, bola.r, 0, Math.PI * 2); ctx.fill();
+  }
+  function ciclo() {
+    if (!jugando) return;
+    var ahora = Date.now(), dt = Math.min(0.03, (ahora - ultimo) / 1000); ultimo = ahora;
+    // pasos pequeños para que la pelota no atraviese ladrillos
+    paso(dt / 2); if (jugando) paso(dt / 2);
+    dibujar();
+    if (jugando) (window.requestAnimationFrame || window.webkitRequestAnimationFrame)(ciclo);
+  }
+  function empezar(reiniciar) {
+    J.$('inicio').style.display = 'none';
+    if (reiniciar) { vidas = 3; nivel = 1; puntos = 0; }
+    armar(); info();
+    jugando = true; ultimo = Date.now(); ciclo();
+    J.aviso('Toca para lanzar');
+  }
+  function terminar(gano) {
+    jugando = false;
+    if (puntos > record) { record = puntos; J.guardar(CLAVE, { record: record }); }
+    info();
+    if (gano) { J.fanfarria(); nivel++; J.dialogo('¡Nivel completo! 🎉', 'Vamos al nivel ' + nivel + '.', [{ texto: 'Seguir', accion: function () { empezar(false); } }]); }
+    else { J.triste(); J.dialogo('Se acabaron las vidas', 'Hiciste <b>' + puntos + ' puntos</b>.', [{ texto: 'Otra vez', accion: function () { empezar(true); } }]); }
+  }
+
+  function dedo(x) { objetivoX = x; }
+  lienzo.addEventListener('touchstart', function (e) { e.preventDefault(); dedo(e.touches[0].clientX); if (jugando) lanzar(); }, false);
+  lienzo.addEventListener('touchmove', function (e) { e.preventDefault(); dedo(e.touches[0].clientX); }, false);
+  lienzo.addEventListener('mousedown', function (e) { dedo(e.clientX); if (jugando) lanzar(); }, false);
+  lienzo.addEventListener('mousemove', function (e) { dedo(e.clientX); }, false);
+  J.$('empezar').onclick = function () { empezar(true); };
+
+  J.iniciarBarra();
+  J.alRedimensionar(maquetar);
+  maquetar(); info();
+})();
+</script>
+</body>
+</html>

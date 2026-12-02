@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="es" manifest="tiendita.appcache">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Mahjong">
+<link rel="apple-touch-icon" href="iconos/mahjong.png">
+<title>Mahjong</title>
+<link rel="stylesheet" href="comun.css">
+<style>
+  body { background: #2f6b4f; }
+  #barra #titulo, #barra #info { color: #fffaf0; }
+  #mesa { position: absolute; }
+  .f { position: absolute; background: #fffaf0; border-radius: 10px; text-align: center;
+    box-shadow: 4px 5px 0 #c9b48f, 5px 6px 0 #7a6650, 0 0 0 1px #c9b48f inset; }
+  .f.bloq { background: #e8dcc4; }
+  .f.bloq span { opacity: 0.55; }
+  .f.sel { background: #f6dc9a; box-shadow: 4px 5px 0 #c9a55a, 5px 6px 0 #7a6650, 0 0 0 4px #d9822b inset; }
+  .f.pista { background: #bfe3a6; }
+  #botones { position: absolute; left: 0; right: 0; bottom: 14px; text-align: center; }
+  #botones .btn { margin: 0 8px; }
+</style>
+</head>
+<body>
+<div id="barra">
+  <button id="volver" class="btn claro">&#8592; Inicio</button>
+  <button id="sonido" class="btn claro"></button>
+  <div id="titulo">Mahjong</div>
+  <div id="info">Junta parejas de fichas libres</div>
+</div>
+<div id="mesa"></div>
+<div id="botones"><button class="btn claro" id="pista">&#128161; Pista</button><button class="btn claro" id="revolver">&#128256; Revolver</button><button class="btn claro" id="nuevo">Nuevo juego</button></div>
+<div id="aviso"></div>
+<div id="capa"><div id="caja"><h2 id="ctitulo"></h2><p id="ctexto"></p><div id="cbotones"></div></div></div>
+<script src="comun.js"></script>
+<script>
+(function () {
+  'use strict';
+  var CLAVE = 'abuela-mahjong-v1';
+  var DIBUJOS = ['🍎', '🍊', '🍋', '🍇', '🍉', '🍓', '🍒', '🌸', '🌻', '🌹', '🐱', '🐶', '🐰', '🐢', '⭐', '🌙', '🎈', '🎁', '🔔', '🍄'];
+  var mesa = J.$('mesa'), fichas = [], sel = null, tw = 60, th = 75, dx = 6;
+
+  function forma() {
+    var r = [], x, y;
+    for (y = 0; y < 5; y++) for (x = 0; x < 8; x++) r.push({ l: 0, x: x, y: y });
+    for (y = 1; y < 4; y++) for (x = 1; x < 7; x++) r.push({ l: 1, x: x, y: y });
+    for (x = 2; x < 6; x++) r.push({ l: 2, x: x, y: 2 });
+    return r;
+  }
+  function hay(lista, l, x, y) { for (var i = 0; i < lista.length; i++) { var f = lista[i]; if (!f.fuera && f.l === l && f.x === x && f.y === y) return true; } return false; }
+  function libre(lista, f) {
+    if (hay(lista, f.l + 1, f.x, f.y)) return false;
+    return !hay(lista, f.l, f.x - 1, f.y) || !hay(lista, f.l, f.x + 1, f.y);
+  }
+  // reparte al revés: quita parejas libres de la forma llena, así siempre hay solución
+  function repartir(lista) {
+    for (var intento = 0; intento < 200; intento++) {
+      var copia = [], i;
+      for (i = 0; i < lista.length; i++) copia.push({ l: lista[i].l, x: lista[i].x, y: lista[i].y, ref: lista[i] });
+      var ok = true, tipos = J.barajar(DIBUJOS.slice()), t = 0;
+      while (true) {
+        var vivos = 0, libres = [];
+        for (i = 0; i < copia.length; i++) if (!copia[i].fuera) { vivos++; if (libre(copia, copia[i])) libres.push(copia[i]); }
+        if (!vivos) break;
+        if (libres.length < 2) { ok = false; break; }
+        J.barajar(libres);
+        var tipo = tipos[t % tipos.length]; t++;
+        libres[0].fuera = libres[1].fuera = true;
+        libres[0].ref.d = tipo; libres[1].ref.d = tipo;
+      }
+      if (ok) return true;
+    }
+    return false;
+  }
+
+  function maquetar() {
+    var W = J.ancho(), H = J.alto();
+    tw = Math.floor(Math.min((W - 40) / 8.4, (H - 190) / 5 / 1.25));
+    th = Math.floor(tw * 1.25); dx = Math.max(4, Math.floor(tw * 0.1));
+    mesa.style.left = Math.floor((W - tw * 8) / 2) + 'px';
+    mesa.style.top = (96 + Math.floor((H - 180 - th * 5) / 2) + dx * 2) + 'px';
+    pintar();
+  }
+  function pintar() {
+    mesa.innerHTML = '';
+    var orden = fichas.slice().sort(function (a, b) { return a.l - b.l || a.y - b.y || a.x - b.x; });
+    for (var i = 0; i < orden.length; i++) {
+      var f = orden[i];
+      if (f.fuera) continue;
+      var e = document.createElement('div');
+      e.className = 'f' + (libre(fichas, f) ? '' : ' bloq') + (f === sel ? ' sel' : '') + (f.pista ? ' pista' : '');
+      e.style.left = (f.x * tw - f.l * dx) + 'px'; e.style.top = (f.y * th - f.l * dx) + 'px';
+      e.style.width = (tw - 4) + 'px'; e.style.height = (th - 4) + 'px';
+      e.style.lineHeight = (th - 4) + 'px'; e.style.fontSize = Math.floor(tw * 0.68) + 'px';
+      e.innerHTML = '<span>' + f.d + '</span>';
+      e.ficha = f;
+      mesa.appendChild(e);
+    }
+    var quedan = 0; for (i = 0; i < fichas.length; i++) if (!fichas[i].fuera) quedan++;
+    J.$('info').innerHTML = 'Quedan ' + quedan + ' fichas';
+  }
+  function parejas() {
+    var libres = [], i, j;
+    for (i = 0; i < fichas.length; i++) if (!fichas[i].fuera && libre(fichas, fichas[i])) libres.push(fichas[i]);
+    for (i = 0; i < libres.length; i++) for (j = i + 1; j < libres.length; j++) if (libres[i].d === libres[j].d) return [libres[i], libres[j]];
+    return null;
+  }
+  function guardar() { J.guardar(CLAVE, fichas); }
+  function nuevo() { fichas = forma(); repartir(fichas); sel = null; guardar(); pintar(); }
+  function revolver() {
+    var vivas = []; for (var i = 0; i < fichas.length; i++) if (!fichas[i].fuera) vivas.push(fichas[i]);
+    var tmp = []; for (i = 0; i < vivas.length; i++) tmp.push(vivas[i]);
+    repartir(tmp); sel = null; guardar(); pintar(); J.aviso('Revueltas');
+  }
+  function quitarPistas() { for (var i = 0; i < fichas.length; i++) fichas[i].pista = false; }
+
+  J.toque(mesa, function (x, y, obj) {
+    var e = J.subir(obj, 'ficha', mesa);
+    if (!e) return;
+    var f = e.ficha;
+    quitarPistas();
+    if (!libre(fichas, f)) { J.aviso('Esa ficha está tapada'); pintar(); return; }
+    if (!sel) { sel = f; J.tono(600, 0.04); pintar(); return; }
+    if (sel === f) { sel = null; pintar(); return; }
+    if (sel.d === f.d) {
+      sel.fuera = f.fuera = true; sel = null; J.tono(760, 0.1, 'triangle');
+      guardar(); pintar();
+      var quedan = 0; for (var i = 0; i < fichas.length; i++) if (!fichas[i].fuera) quedan++;
+      if (!quedan) { J.borrar(CLAVE); J.fanfarria(); J.dialogo('¡Ganaste! 🎉', 'Quitaste todas las fichas.', [{ texto: 'Otro juego', accion: nuevo }]); return; }
+      if (!parejas()) setTimeout(function () { J.dialogo('No quedan parejas libres', 'Revuelvo las fichas que quedan para que puedas seguir.', [{ texto: 'Revolver', accion: revolver }]); }, 400);
+    } else { sel = f; J.tono(500, 0.04); pintar(); }
+  });
+  J.$('pista').onclick = function () { var p = parejas(); quitarPistas(); if (p) { p[0].pista = p[1].pista = true; pintar(); } else revolver(); };
+  J.$('revolver').onclick = revolver;
+  J.$('nuevo').onclick = function () { J.dialogo('¿Empezar otro?', 'Se pierde este juego.', [{ texto: 'Sí', accion: nuevo }, { texto: 'No', claro: true }]); };
+
+  J.iniciarBarra();
+  J.alRedimensionar(maquetar);
+  var g = J.cargar(CLAVE);
+  if (g && g.length) fichas = g; else { fichas = forma(); repartir(fichas); }
+  maquetar();
+})();
+</script>
+</body>
+</html>

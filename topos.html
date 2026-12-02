@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="es" manifest="tiendita.appcache">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Topos">
+<link rel="apple-touch-icon" href="iconos/topos.png">
+<title>Atrapa los topos</title>
+<link rel="stylesheet" href="comun.css">
+<style>
+  body { background: #b9d98a; }
+  #campo { position: absolute; }
+  .hoyo { position: absolute; overflow: hidden; }
+  .tierra { position: absolute; left: 0; right: 0; bottom: 0; border-radius: 50%; background: #6b4a2b; box-shadow: inset 0 10px 0 #4a321c; }
+  .bicho { position: absolute; left: 0; right: 0; text-align: center; -webkit-transition: -webkit-transform 0.15s ease-out; transition: transform 0.15s ease-out; }
+  #inicio { position: absolute; left: 0; right: 0; top: 34%; text-align: center; z-index: 5; }
+  #inicio p { font-size: 26px; margin-bottom: 20px; line-height: 1.4; }
+  #inicio .btn { font-size: 30px; padding: 22px 46px; }
+</style>
+</head>
+<body>
+<div id="barra">
+  <button id="volver" class="btn claro">&#8592; Inicio</button>
+  <button id="sonido" class="btn claro"></button>
+  <div id="titulo">Atrapa los topos</div>
+  <div id="info"></div>
+</div>
+<div id="campo"></div>
+<div id="inicio"><p>Toca a los animalitos cuando se asomen.<br>&iexcl;No toques a la gallina!</p><button class="btn" id="empezar">Empezar</button></div>
+<div id="aviso"></div>
+<div id="capa"><div id="caja"><h2 id="ctitulo"></h2><p id="ctexto"></p><div id="cbotones"></div></div></div>
+<script src="comun.js"></script>
+<script>
+(function () {
+  'use strict';
+  var CLAVE = 'abuela-topos-v1';
+  var BICHOS = ['🐹', '🐭', '🐰', '🐿'], N = 9;
+  var campo = J.$('campo'), hoyos = [], arriba = [], puntos = 0, tiempo = 0, jugando = false, timerJ = null, timerS = null, alto = 100;
+  var record = (J.cargar(CLAVE) || {}).record || 0;
+
+  for (var i = 0; i < N; i++) {
+    var h = document.createElement('div'); h.className = 'hoyo'; h.n = i;
+    var b = document.createElement('div'); b.className = 'bicho';
+    var t = document.createElement('div'); t.className = 'tierra';
+    h.appendChild(b); h.appendChild(t); campo.appendChild(h);
+    hoyos.push({ el: h, bicho: b }); arriba.push(null);
+  }
+  function maquetar() {
+    var W = J.ancho(), H = J.alto();
+    var l = Math.min(W - 30, H - 110), c = Math.floor(l / 3);
+    alto = c;
+    campo.style.left = Math.floor((W - c * 3) / 2) + 'px'; campo.style.top = (90 + Math.floor((H - 100 - c * 3) / 2)) + 'px';
+    for (var k = 0; k < N; k++) {
+      var e = hoyos[k];
+      e.el.style.left = ((k % 3) * c) + 'px'; e.el.style.top = (Math.floor(k / 3) * c) + 'px';
+      e.el.style.width = e.el.style.height = c + 'px';
+      e.el.lastChild.style.height = Math.floor(c * 0.3) + 'px';
+      e.bicho.style.fontSize = Math.floor(c * 0.58) + 'px'; e.bicho.style.lineHeight = Math.floor(c * 0.75) + 'px';
+      e.bicho.style.top = Math.floor(c * 0.1) + 'px';
+      esconder(k, true);
+    }
+  }
+  function mover(k, y) { var tr = 'translate3d(0,' + y + 'px,0)'; hoyos[k].bicho.style.webkitTransform = tr; hoyos[k].bicho.style.transform = tr; }
+  function esconder(k, ya) { if (ya || arriba[k] === null) mover(k, alto); }
+  function info() { J.$('info').innerHTML = 'Puntos: ' + puntos + ' &nbsp; Tiempo: ' + tiempo + ' s &nbsp; Récord: ' + record; }
+
+  function asomar() {
+    if (!jugando) return;
+    var libres = [];
+    for (var k = 0; k < N; k++) if (arriba[k] === null) libres.push(k);
+    if (libres.length) {
+      var h = J.uno(libres), gallina = Math.random() < 0.18;
+      arriba[h] = { gallina: gallina, golpe: false };
+      hoyos[h].bicho.innerHTML = gallina ? '🐔' : J.uno(BICHOS);
+      mover(h, 0);
+      var dura = Math.max(750, 1500 - (60 - tiempo) * 10);
+      setTimeout(function () { if (arriba[h] && !arriba[h].golpe) { arriba[h] = null; mover(h, alto); } }, dura);
+    }
+    timerS = setTimeout(asomar, Math.max(420, 900 - (60 - tiempo) * 7));
+  }
+  function empezar() {
+    J.$('inicio').style.display = 'none';
+    puntos = 0; tiempo = 60; jugando = true;
+    for (var k = 0; k < N; k++) { arriba[k] = null; esconder(k, true); }
+    info(); asomar();
+    timerJ = setInterval(function () {
+      tiempo--; info();
+      if (tiempo <= 0) terminar();
+    }, 1000);
+  }
+  function terminar() {
+    jugando = false; clearInterval(timerJ); clearTimeout(timerS);
+    var nuevo = puntos > record;
+    if (nuevo) { record = puntos; J.guardar(CLAVE, { record: record }); }
+    info(); J.fanfarria();
+    J.dialogo('¡Se acabó el tiempo!', 'Hiciste <b>' + puntos + ' puntos</b>.' + (nuevo ? '<br>¡Nuevo récord!' : ''),
+      [{ texto: 'Otra vez', accion: empezar }, { texto: 'Descansar', claro: true, accion: function () { J.$('inicio').style.display = 'block'; } }]);
+  }
+
+  J.toque(campo, function (x, y, obj) {
+    var h = J.subir(obj, 'n', campo);
+    if (!h || !jugando) return;
+    var a = arriba[h.n];
+    if (!a || a.golpe) return;
+    a.golpe = true;
+    if (a.gallina) { puntos = Math.max(0, puntos - 3); J.tono(180, 0.2); J.aviso('¡La gallina no! −3'); }
+    else { puntos++; J.tono(700, 0.07, 'square'); hoyos[h.n].bicho.innerHTML = '💫'; }
+    info();
+    setTimeout(function () { arriba[h.n] = null; mover(h.n, alto); }, 250);
+  });
+  J.$('empezar').onclick = empezar;
+
+  J.iniciarBarra();
+  J.alRedimensionar(maquetar);
+  maquetar(); info();
+})();
+</script>
+</body>
+</html>

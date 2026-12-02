@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="es" manifest="tiendita.appcache">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Palabra">
+<link rel="apple-touch-icon" href="iconos/palabra.png">
+<title>Adivina la palabra</title>
+<link rel="stylesheet" href="comun.css">
+<style>
+  #flor { position: absolute; width: 160px; height: 160px; }
+  .petalo { position: absolute; left: 55px; top: 0; width: 50px; height: 70px; border-radius: 50%; background: #e889a6;
+    -webkit-transform-origin: 25px 80px; transform-origin: 25px 80px; -webkit-transition: opacity 0.5s; transition: opacity 0.5s; }
+  .petalo.cae { opacity: 0.08; }
+  #centro { position: absolute; left: 55px; top: 55px; width: 50px; height: 50px; border-radius: 50%; background: #f2c230; }
+  #tallo { position: absolute; left: 77px; top: 105px; width: 6px; height: 80px; background: #3d7a36; }
+  #pista { position: absolute; left: 0; right: 0; text-align: center; font-size: 26px; color: #7a6650; }
+  #palabra { position: absolute; left: 0; right: 0; text-align: center; font-size: 0; }
+  .letra { display: inline-block; margin: 0 5px; border-bottom: 5px solid #3b2f22; text-align: center; font-weight: 800; color: #3b2f22; }
+  .letra.esp { border-bottom-color: transparent; }
+  #teclas { position: absolute; left: 0; right: 0; text-align: center; font-size: 0; }
+  .t { display: inline-block; margin: 4px; border: 0; border-radius: 12px; background: #fffaf0; color: #3b2f22; font-family: inherit; font-weight: 800;
+    box-shadow: inset 0 -4px 0 #e3d5bc; }
+  .t.si { background: #8fbf6a; color: #fff; box-shadow: none; }
+  .t.no { background: #e3d5bc; color: #b8a88f; box-shadow: none; }
+</style>
+</head>
+<body>
+<div id="barra">
+  <button id="volver" class="btn claro">&#8592; Inicio</button>
+  <button id="sonido" class="btn claro"></button>
+  <div id="titulo">Adivina la palabra</div>
+  <div id="info"></div>
+</div>
+<div id="flor"><div id="tallo"></div></div>
+<div id="pista"></div>
+<div id="palabra"></div>
+<div id="teclas"></div>
+<div id="aviso"></div>
+<div id="capa"><div id="caja"><h2 id="ctitulo"></h2><p id="ctexto"></p><div id="cbotones"></div></div></div>
+<script src="comun.js"></script>
+<script>
+(function () {
+  'use strict';
+  var CLAVE = 'abuela-palabra-v1';
+  var TEMAS = {
+    'Una fruta': ['MANZANA', 'PLATANO', 'NARANJA', 'MANGO', 'SANDIA', 'MELON', 'GUAYABA', 'PAPAYA', 'DURAZNO', 'CIRUELA', 'MANDARINA', 'TORONJA', 'GRANADA', 'TUNA', 'PIÑA', 'FRESA', 'LIMON', 'MAMEY', 'TAMARINDO', 'CEREZA'],
+    'Un animal': ['GALLINA', 'CABALLO', 'CONEJO', 'TORTUGA', 'ELEFANTE', 'JIRAFA', 'PALOMA', 'BORREGO', 'BURRO', 'VACA', 'GATO', 'PERRO', 'PATO', 'LEON', 'TIGRE', 'MARIPOSA', 'COLIBRI', 'ARDILLA', 'CANGREJO', 'CAMELLO'],
+    'Algo de la cocina': ['CAZUELA', 'CUCHARA', 'TENEDOR', 'CUCHILLO', 'SARTEN', 'COMAL', 'MOLCAJETE', 'OLLA', 'PLATO', 'TAZA', 'VASO', 'JARRA', 'LICUADORA', 'ESTUFA', 'HORNO', 'TORTILLERO', 'SERVILLETA', 'MANTEL'],
+    'Una flor o planta': ['ROSA', 'GIRASOL', 'MARGARITA', 'TULIPAN', 'CLAVEL', 'ORQUIDEA', 'BUGAMBILIA', 'NOCHEBUENA', 'NOPAL', 'CACTUS', 'HELECHO', 'JAZMIN', 'LIRIO', 'GERANIO', 'CEMPASUCHIL', 'ALCATRAZ'],
+    'Un color': ['ROJO', 'AZUL', 'VERDE', 'AMARILLO', 'NARANJA', 'MORADO', 'ROSA', 'BLANCO', 'NEGRO', 'CAFE', 'GRIS', 'DORADO', 'PLATEADO'],
+    'Comida mexicana': ['TAMAL', 'POZOLE', 'TACO', 'ENCHILADA', 'QUESADILLA', 'GORDITA', 'TOSTADA', 'SOPE', 'MOLE', 'CHILAQUILES', 'TLAYUDA', 'BIRRIA', 'ATOLE', 'CHAMPURRADO', 'CONCHA', 'GUACAMOLE', 'FRIJOLES'],
+    'Algo de la casa': ['VENTANA', 'PUERTA', 'ESCALERA', 'SILLON', 'CORTINA', 'ALMOHADA', 'COBIJA', 'ESPEJO', 'RELOJ', 'LAMPARA', 'MACETA', 'TELEVISION', 'REFRIGERADOR', 'ROPERO', 'MESA', 'SILLA']
+  };
+  var TECLAS = 'QWERTYUIOPASDFGHJKLÑZXCVBNM';
+  var flor = J.$('flor'), petalos = [], palabra = '', tema = '', usadas = {}, errores = 0, fin = false, PETALOS = 7;
+  var marcador = J.cargar(CLAVE) || { ganadas: 0 };
+
+  for (var i = 0; i < PETALOS; i++) {
+    var p = document.createElement('div'); p.className = 'petalo';
+    var g = 'rotate(' + Math.round(i * 360 / PETALOS) + 'deg)';
+    p.style.webkitTransform = g; p.style.transform = g;
+    flor.appendChild(p); petalos.push(p);
+  }
+  var cen = document.createElement('div'); cen.id = 'centro'; flor.appendChild(cen);
+
+  var teclas = J.$('teclas');
+  for (i = 0; i < TECLAS.length; i++) {
+    var b = document.createElement('button'); b.className = 't'; b.innerHTML = TECLAS.charAt(i); b.letra = TECLAS.charAt(i);
+    teclas.appendChild(b);
+    if (TECLAS.charAt(i) === 'P' || TECLAS.charAt(i) === 'Ñ') teclas.appendChild(document.createElement('br'));
+  }
+
+  function maquetar() {
+    var W = J.ancho(), H = J.alto();
+    var tk = Math.min(74, Math.floor((W - 20) / 10) - 8);
+    var bs = teclas.getElementsByTagName('button');
+    for (var k = 0; k < bs.length; k++) { bs[k].style.width = tk + 'px'; bs[k].style.height = Math.round(tk * 1.05) + 'px'; bs[k].style.fontSize = Math.floor(tk * 0.45) + 'px'; }
+    var altoTec = 3 * (Math.round(tk * 1.05) + 8);
+    teclas.style.top = (H - altoTec - 16) + 'px';
+    var arriba = 86, libre = H - altoTec - 30 - arriba;
+    var escala = Math.min(1, libre / 330);
+    var fs = 'scale(' + escala + ')';
+    flor.style.webkitTransform = fs; flor.style.transform = fs;
+    flor.style.webkitTransformOrigin = '80px 0'; flor.style.transformOrigin = '80px 0';
+    flor.style.left = (W / 2 - 80) + 'px'; flor.style.top = arriba + 'px';
+    J.$('pista').style.top = (arriba + 195 * escala) + 'px';
+    var largo = palabra.length || 8;
+    var lw = Math.min(64, Math.floor((W - 40) / largo) - 10);
+    J.$('palabra').style.top = (arriba + 195 * escala + 44) + 'px';
+    var ls = J.$('palabra').childNodes;
+    for (k = 0; k < ls.length; k++) { ls[k].style.width = lw + 'px'; ls[k].style.fontSize = Math.floor(lw * 0.85) + 'px'; ls[k].style.lineHeight = Math.floor(lw * 1.15) + 'px'; }
+  }
+
+  function pintar() {
+    var zona = J.$('palabra'), completa = true;
+    zona.innerHTML = '';
+    for (var k = 0; k < palabra.length; k++) {
+      var ch = palabra.charAt(k), d = document.createElement('div');
+      d.className = 'letra';
+      if (usadas[ch] || fin) d.innerHTML = ch; else { d.innerHTML = '&nbsp;'; completa = false; }
+      zona.appendChild(d);
+    }
+    for (k = 0; k < PETALOS; k++) petalos[k].className = 'petalo' + (k < errores ? ' cae' : '');
+    var bs = teclas.getElementsByTagName('button');
+    for (k = 0; k < bs.length; k++) {
+      var l = bs[k].letra;
+      bs[k].className = 't' + (usadas[l] ? (palabra.indexOf(l) >= 0 ? ' si' : ' no') : '');
+    }
+    J.$('pista').innerHTML = 'Pista: <b>' + tema + '</b>';
+    J.$('info').innerHTML = 'Pétalos: ' + (PETALOS - errores) + ' &nbsp; Adivinadas: ' + marcador.ganadas;
+    maquetar();
+    return completa;
+  }
+
+  function nueva() {
+    var temas = []; for (var k in TEMAS) temas.push(k);
+    tema = J.uno(temas); palabra = J.uno(TEMAS[tema]);
+    usadas = {}; errores = 0; fin = false;
+    pintar();
+  }
+
+  J.toque(teclas, function (x, y, obj) {
+    var b = J.subir(obj, 'letra', teclas);
+    if (!b || fin || usadas[b.letra]) return;
+    usadas[b.letra] = true;
+    if (palabra.indexOf(b.letra) >= 0) J.tono(620, 0.08, 'triangle');
+    else { errores++; J.tono(200, 0.12); }
+    var completa = pintar();
+    if (completa) {
+      fin = true; marcador.ganadas++; J.guardar(CLAVE, marcador); J.fanfarria(); pintar();
+      setTimeout(function () { J.dialogo('¡Adivinaste! 🎉', 'Era <b>' + palabra + '</b>.', [{ texto: 'Otra palabra', accion: nueva }]); }, 600);
+    } else if (errores >= PETALOS) {
+      fin = true; pintar(); J.triste();
+      setTimeout(function () { J.dialogo('Se cayeron los pétalos', 'La palabra era <b>' + palabra + '</b>.', [{ texto: 'Otra palabra', accion: nueva }]); }, 600);
+    }
+  });
+
+  J.iniciarBarra();
+  J.alRedimensionar(maquetar);
+  nueva();
+})();
+</script>
+</body>
+</html>

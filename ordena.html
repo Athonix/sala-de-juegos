@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="es" manifest="tiendita.appcache">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Ordena">
+<link rel="apple-touch-icon" href="iconos/ordena.png">
+<title>Ordena las letras</title>
+<link rel="stylesheet" href="comun.css">
+<style>
+  #dibujo { position: absolute; left: 0; right: 0; top: 96px; text-align: center; font-size: 110px; line-height: 130px; }
+  #pista { position: absolute; left: 0; right: 0; top: 232px; text-align: center; font-size: 26px; color: #7a6650; }
+  .fila { position: absolute; left: 0; right: 0; text-align: center; font-size: 0; }
+  .ficha { display: inline-block; margin: 6px; border-radius: 14px; text-align: center; font-weight: 800; color: #3b2f22; vertical-align: top; }
+  #arriba .ficha { background: #fffaf0; border: 3px dashed #d8c7a6; }
+  #arriba .ficha.llena { background: #f6dc9a; border: 3px solid #d9a441; }
+  #abajo .ficha { background: #d9822b; color: #fff; box-shadow: inset 0 -6px 0 rgba(0,0,0,0.15); }
+  #abajo .ficha.usada { visibility: hidden; }
+  #arriba.bien .ficha { background: #8fbf6a; border-color: #5f9a3e; color: #fff; }
+  #botones { position: absolute; left: 0; right: 0; text-align: center; }
+  #botones .btn { margin: 0 8px; }
+</style>
+</head>
+<body>
+<div id="barra">
+  <button id="volver" class="btn claro">&#8592; Inicio</button>
+  <button id="sonido" class="btn claro"></button>
+  <div id="titulo">Ordena las letras</div>
+  <div id="info"></div>
+</div>
+<div id="dibujo"></div>
+<div id="pista"></div>
+<div class="fila" id="arriba"></div>
+<div class="fila" id="abajo"></div>
+<div id="botones"><button class="btn claro" id="borrar">&#8634; Quitar letras</button><button class="btn claro" id="ayuda">&#128161; Ayuda</button><button class="btn claro" id="saltar">Otra palabra &#8594;</button></div>
+<div id="aviso"></div>
+<div id="capa"><div id="caja"><h2 id="ctitulo"></h2><p id="ctexto"></p><div id="cbotones"></div></div></div>
+<script src="comun.js"></script>
+<script>
+(function () {
+  'use strict';
+  var CLAVE = 'abuela-ordena-v1';
+  // [palabra, dibujo, pista]
+  var LISTA = [
+    ['GATO', '🐱', 'Un animal de la casa'], ['PERRO', '🐶', 'Un animal de la casa'], ['VACA', '🐮', 'Da leche'], ['CERDO', '🐷', 'Animal de granja'],
+    ['POLLO', '🐔', 'Animal de granja'], ['CONEJO', '🐰', 'Tiene orejas largas'], ['RATON', '🐭', 'Le gusta el queso'], ['CABALLO', '🐴', 'Se monta'],
+    ['TORTUGA', '🐢', 'Lleva su casa a cuestas'], ['PESCADO', '🐟', 'Vive en el agua'], ['ABEJA', '🐝', 'Hace miel'], ['CARACOL', '🐌', 'Anda muy despacio'],
+    ['MANZANA', '🍎', 'Una fruta'], ['PLATANO', '🍌', 'Una fruta'], ['UVAS', '🍇', 'Una fruta'], ['SANDIA', '🍉', 'Una fruta'], ['FRESA', '🍓', 'Una fruta'],
+    ['LIMON', '🍋', 'Una fruta'], ['CEREZA', '🍒', 'Una fruta'], ['PERA', '🍐', 'Una fruta'], ['DURAZNO', '🍑', 'Una fruta'], ['ELOTE', '🌽', 'Se come asado o en esquite'],
+    ['TOMATE', '🍅', 'Va en la salsa'], ['QUESO', '🧀', 'Se derrite en la quesadilla'], ['PAN', '🍞', 'Se compra en la panadería'], ['MIEL', '🍯', 'La hacen las abejas'],
+    ['CAFE', '☕', 'Se toma en la mañana'], ['PASTEL', '🎂', 'Para los cumpleaños'], ['GALLETA', '🍪', 'Dulce para el café'], ['DULCE', '🍬', 'Golosina'],
+    ['SOL', '🌞', 'Sale en la mañana'], ['LUNA', '🌙', 'Sale en la noche'], ['ESTRELLA', '⭐', 'Brilla en el cielo'], ['NUBE', '☁️', 'Trae la lluvia'],
+    ['FLOR', '🌸', 'Crece en el jardín'], ['ARBOL', '🌳', 'Da sombra'], ['ROSA', '🌹', 'Una flor con espinas'], ['GIRASOL', '🌻', 'Una flor amarilla'],
+    ['CASA', '🏠', 'Donde vivimos'], ['CARRO', '🚗', 'Sirve para viajar'], ['CAMION', '🚌', 'Transporte público'], ['AVION', '✈️', 'Vuela por el cielo'],
+    ['BARCO', '⛵', 'Navega en el mar'], ['RELOJ', '⌚', 'Da la hora'], ['LLAVE', '🔑', 'Abre la puerta'], ['LIBRO', '📖', 'Se lee'],
+    ['CARTA', '✉️', 'Se manda por correo'], ['REGALO', '🎁', 'Se da con cariño'], ['GLOBO', '🎈', 'Se infla'], ['MUSICA', '🎵', 'Se escucha y se baila'],
+    ['CORAZON', '❤️', 'Late en el pecho'], ['ZAPATO', '👞', 'Se pone en el pie'], ['VESTIDO', '👗', 'Ropa elegante'], ['SOMBRERO', '👒', 'Protege del sol'],
+    ['GUITARRA', '🎸', 'Instrumento de cuerdas'], ['TELEFONO', '📞', 'Para llamar a la familia'], ['PARAGUAS', '☂️', 'Para la lluvia'], ['CAMPANA', '🔔', 'Suena en la iglesia']
+  ];
+  var arriba = J.$('arriba'), abajo = J.$('abajo');
+  var actual = null, letras = [], puestas = [], fin = false, ayudas = 0;
+  var marcador = J.cargar(CLAVE) || { hechas: 0, vistas: [] };
+
+  function tam() { var W = J.ancho(); return Math.min(84, Math.floor((W - 30) / Math.max(5, actual[0].length)) - 12); }
+  function maquetar() {
+    if (!actual) return;
+    var H = J.alto(), t = tam(), y = 290;
+    var esp = Math.max(0, (H - 290 - 2 * (t + 12) - 80) / 3);
+    arriba.style.top = (y + esp * 0.6) + 'px';
+    abajo.style.top = (y + esp * 1.6 + t + 12) + 'px';
+    J.$('botones').style.top = (y + esp * 2.4 + 2 * (t + 12) + 10) + 'px';
+    var fs = arriba.childNodes.length ? [].slice.call(arriba.childNodes).concat([].slice.call(abajo.childNodes)) : [];
+    for (var k = 0; k < fs.length; k++) { fs[k].style.width = fs[k].style.height = fs[k].style.lineHeight = t + 'px'; fs[k].style.fontSize = Math.floor(t * 0.6) + 'px'; }
+    var d = Math.min(110, H / 7);
+    J.$('dibujo').style.fontSize = d + 'px';
+  }
+  function pintar() {
+    arriba.innerHTML = ''; abajo.innerHTML = '';
+    var palabra = actual[0];
+    for (var k = 0; k < palabra.length; k++) {
+      var d = document.createElement('div');
+      d.className = 'ficha' + (puestas[k] !== undefined ? ' llena' : '');
+      d.innerHTML = puestas[k] !== undefined ? letras[puestas[k]] : '';
+      d.hueco = k;
+      arriba.appendChild(d);
+    }
+    for (k = 0; k < letras.length; k++) {
+      var e = document.createElement('div');
+      var usada = puestas.indexOf(k) >= 0;
+      e.className = 'ficha' + (usada ? ' usada' : '');
+      e.innerHTML = letras[k]; e.idx = k;
+      abajo.appendChild(e);
+    }
+    J.$('info').innerHTML = 'Palabras armadas: ' + marcador.hechas;
+    maquetar();
+  }
+  function nueva() {
+    var opciones = [];
+    for (var k = 0; k < LISTA.length; k++) if (marcador.vistas.indexOf(LISTA[k][0]) < 0) opciones.push(LISTA[k]);
+    if (!opciones.length) { marcador.vistas = []; opciones = LISTA; }
+    actual = J.uno(opciones);
+    letras = actual[0].split('');
+    do { J.barajar(letras); } while (letras.join('') === actual[0] && letras.length > 1);
+    puestas = []; fin = false; ayudas = 0;
+    arriba.className = 'fila';
+    J.$('dibujo').innerHTML = actual[1];
+    J.$('pista').innerHTML = actual[2];
+    pintar();
+  }
+  function primerHueco() { for (var k = 0; k < actual[0].length; k++) if (puestas[k] === undefined) return k; return -1; }
+  function revisar() {
+    if (primerHueco() >= 0) return;
+    var arm = ''; for (var k = 0; k < puestas.length; k++) arm += letras[puestas[k]];
+    if (arm === actual[0]) {
+      fin = true; arriba.className = 'fila bien';
+      marcador.hechas++; marcador.vistas.push(actual[0]); J.guardar(CLAVE, marcador);
+      J.fanfarria(); J.aviso('¡Muy bien!');
+      setTimeout(nueva, 1600);
+    } else {
+      J.tono(200, 0.15); J.aviso('Casi… revisa el orden');
+    }
+  }
+
+  J.toque(abajo, function (x, y, obj) {
+    var e = J.subir(obj, 'idx', abajo);
+    if (!e || fin || puestas.indexOf(e.idx) >= 0) return;
+    var h = primerHueco(); if (h < 0) return;
+    puestas[h] = e.idx; J.tono(560, 0.05, 'triangle');
+    pintar(); revisar();
+  });
+  J.toque(arriba, function (x, y, obj) {
+    var e = J.subir(obj, 'hueco', arriba);
+    if (!e || fin || puestas[e.hueco] === undefined) return;
+    puestas[e.hueco] = undefined; J.tono(400, 0.05);
+    pintar();
+  });
+  J.$('borrar').onclick = function () { if (fin) return; puestas = []; pintar(); };
+  J.$('saltar').onclick = function () { nueva(); };
+  J.$('ayuda').onclick = function () {
+    if (fin) return;
+    // pone la siguiente letra correcta en su lugar
+    var palabra = actual[0];
+    for (var k = 0; k < palabra.length; k++) {
+      if (puestas[k] !== undefined && letras[puestas[k]] === palabra.charAt(k)) continue;
+      if (puestas[k] !== undefined) puestas[k] = undefined;
+      for (var i = 0; i < letras.length; i++) {
+        if (letras[i] === palabra.charAt(k) && puestas.indexOf(i) < 0) {
+          // si estaba en otro hueco, la libera
+          puestas[k] = i; break;
+        }
+      }
+      if (puestas[k] === undefined) {
+        for (i = 0; i < letras.length; i++) if (letras[i] === palabra.charAt(k)) {
+          var j = puestas.indexOf(i); if (j >= 0) puestas[j] = undefined; puestas[k] = i; break;
+        }
+      }
+      break;
+    }
+    pintar(); revisar();
+  };
+
+  J.iniciarBarra();
+  J.alRedimensionar(maquetar);
+  nueva();
+})();
+</script>
+</body>
+</html>

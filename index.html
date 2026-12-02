@@ -15,71 +15,77 @@
     font-family: -apple-system, "Helvetica Neue", Helvetica, Arial, sans-serif;
     -webkit-user-select: none; user-select: none;
     -webkit-tap-highlight-color: rgba(0,0,0,0);
-    padding: 30px 20px 40px 20px;
+    padding: 26px 12px 40px 12px;
   }
-  h1 { font-size: 40px; text-align: center; margin-bottom: 4px; }
-  .sub { font-size: 22px; text-align: center; color: #7a6650; margin-bottom: 28px; }
+  h1 { font-size: 42px; text-align: center; margin-bottom: 4px; }
+  .sub { font-size: 22px; text-align: center; color: #7a6650; margin-bottom: 18px; }
+  h2 { font-size: 28px; margin: 18px 0 12px 14px; color: #7a6650; font-weight: 700; }
   .lista { text-align: center; font-size: 0; }
   .juego {
     display: inline-block; vertical-align: top;
-    width: 290px; margin: 0 10px 20px 10px; padding: 20px 16px 20px 16px;
+    width: 230px; margin: 0 7px 14px 7px; padding: 12px 10px 16px 10px;
     background: #fffaf0; border-radius: 26px; text-decoration: none; color: #3b2f22;
     border: 3px solid #e3d5bc;
   }
-  .juego .ico { font-size: 80px; line-height: 96px; }
-  .juego .nom { font-size: 30px; font-weight: 700; margin-top: 6px; }
-  .juego .des { font-size: 19px; color: #7a6650; margin-top: 6px; line-height: 1.3; }
+  .juego .ico { font-size: 104px; line-height: 124px; }
+  .juego .nom { font-size: 27px; font-weight: 700; margin-top: 2px; line-height: 1.15; }
+  .juego .des { font-size: 18px; color: #7a6650; margin-top: 5px; line-height: 1.25; }
   #instalar {
-    display: none; max-width: 700px; margin: 0 auto 26px auto; padding: 16px 20px;
+    display: none; max-width: 700px; margin: 0 auto 20px auto; padding: 16px 20px;
     background: #fff3c4; border: 2px solid #e6c65c; border-radius: 18px; font-size: 21px; line-height: 1.4; text-align: center;
   }
+  @media (max-width: 800px) { .juego { width: 220px; } }
 </style>
 </head>
 <body>
   <h1>Sala de juegos</h1>
   <div class="sub">Toca un juego para empezar</div>
   <div id="instalar">Para tenerlo como app: toca el bot&oacute;n <b>Compartir</b> (el cuadrito con flecha &#8679;) y luego <b>Agregar a pantalla de inicio</b>.</div>
+
+  <h2>Para pensar con calma</h2>
   <div class="lista">
-    <a class="juego" href="frutas.html">
-      <div class="ico">&#127822;</div>
-      <div class="nom">Frutas</div>
-      <div class="des">Junta 3 frutas iguales</div>
-    </a>
-    <a class="juego" href="bloques.html">
-      <div class="ico">&#128311;</div>
-      <div class="nom">Bloques</div>
-      <div class="des">Acomoda las piezas y llena l&iacute;neas</div>
-    </a>
-    <a class="juego" href="memorama.html">
-      <div class="ico">&#128106;</div>
-      <div class="nom">Memorama</div>
-      <div class="des">Parejas con fotos de la familia</div>
-    </a>
-    <a class="juego" href="solitario.html">
-      <div class="ico">&#127183;</div>
-      <div class="nom">Solitario</div>
-      <div class="des">Toca una carta y se acomoda sola</div>
-    </a>
-    <a class="juego" href="sudoku.html">
-      <div class="ico">&#128290;</div>
-      <div class="nom">Sudoku</div>
-      <div class="des">F&aacute;cil, normal o dif&iacute;cil</div>
-    </a>
-    <a class="juego" href="sopa.html">
-      <div class="ico">&#128269;</div>
-      <div class="nom">Sopa de letras</div>
-      <div class="des">Frutas, flores, animales y m&aacute;s</div>
-    </a>
-    <a class="juego" href="cortar.html">
-      <div class="ico">&#127817;</div>
-      <div class="nom">Cortar frutas</div>
-      <div class="des">Desliza el dedo y c&oacute;rtalas</div>
-    </a>
-    <a class="juego" href="brincos.html">
-      <div class="ico">&#128056;</div>
-      <div class="nom">Brincos</div>
-      <div class="des">Ayuda a la ranita a subir</div>
-    </a>
+    <a class="juego" href="frutas.html"><div class="ico">&#127822;</div><div class="nom">Frutas</div><div class="des">Junta 3 frutas iguales</div></a>
+    <a class="juego" href="bloques.html"><div class="ico">&#128311;</div><div class="nom">Bloques</div><div class="des">Acomoda piezas y llena l&iacute;neas</div></a>
+    <a class="juego" href="mahjong.html"><div class="ico">&#127800;</div><div class="nom">Mahjong</div><div class="des">Junta parejas de fichas libres</div></a>
+    <a class="juego" href="sudoku.html"><div class="ico">&#128290;</div><div class="nom">Sudoku</div><div class="des">F&aacute;cil, normal o dif&iacute;cil</div></a>
+    <a class="juego" href="buscaminas.html"><div class="ico">&#128681;</div><div class="nom">Buscaminas</div><div class="des">Encuentra d&oacute;nde est&aacute;n las minas</div></a>
+    <a class="juego" href="deslizar.html"><div class="ico">&#128444;</div><div class="nom">Deslizar</div><div class="des">Ordena los n&uacute;meros o una foto</div></a>
+    <a class="juego" href="laberinto.html"><div class="ico">&#128030;</div><div class="nom">Laberinto</div><div class="des">Lleva la catarina a la flor</div></a>
+  </div>
+
+  <h2>Cartas y tablero</h2>
+  <div class="lista">
+    <a class="juego" href="solitario.html"><div class="ico">&#127183;</div><div class="nom">Solitario</div><div class="des">Toca una carta y se acomoda sola</div></a>
+    <a class="juego" href="memorama.html"><div class="ico">&#128106;</div><div class="nom">Memorama</div><div class="des">Parejas con fotos de la familia</div></a>
+    <a class="juego" href="damas.html"><div class="ico">&#128308;</div><div class="nom">Damas</div><div class="des">Contra la compu</div></a>
+    <a class="juego" href="reversi.html"><div class="ico">&#9899;</div><div class="nom">Reversi</div><div class="des">Voltea las fichas de la compu</div></a>
+    <a class="juego" href="cuatro.html"><div class="ico">&#128309;</div><div class="nom">Cuatro en l&iacute;nea</div><div class="des">Junta 4 fichas seguidas</div></a>
+    <a class="juego" href="gato.html"><div class="ico">&#10060;</div><div class="nom">Gato</div><div class="des">Tres en raya contra la compu</div></a>
+  </div>
+
+  <h2>Palabras y n&uacute;meros</h2>
+  <div class="lista">
+    <a class="juego" href="sopa.html"><div class="ico">&#128269;</div><div class="nom">Sopa de letras</div><div class="des">Frutas, flores, animales y m&aacute;s</div></a>
+    <a class="juego" href="palabra.html"><div class="ico">&#127804;</div><div class="nom">Adivina la palabra</div><div class="des">Letra por letra, sin perder p&eacute;talos</div></a>
+    <a class="juego" href="ordena.html"><div class="ico">&#128292;</div><div class="nom">Ordena las letras</div><div class="des">Arma la palabra del dibujo</div></a>
+    <a class="juego" href="preguntas.html"><div class="ico">&#10067;</div><div class="nom">Preguntas</div><div class="des">Cultura general de M&eacute;xico y el mundo</div></a>
+    <a class="juego" href="cuentas.html"><div class="ico">&#10133;</div><div class="nom">Cuentas</div><div class="des">Sumas, restas y multiplicaciones</div></a>
+    <a class="juego" href="colores.html"><div class="ico">&#127752;</div><div class="nom">Sigue los colores</div><div class="des">Recuerda el orden de los colores</div></a>
+  </div>
+
+  <h2>Para moverse</h2>
+  <div class="lista">
+    <a class="juego" href="cortar.html"><div class="ico">&#127817;</div><div class="nom">Cortar frutas</div><div class="des">Desliza el dedo y c&oacute;rtalas</div></a>
+    <a class="juego" href="brincos.html"><div class="ico">&#128056;</div><div class="nom">Brincos</div><div class="des">Ayuda a la ranita a subir</div></a>
+    <a class="juego" href="topos.html"><div class="ico">&#128057;</div><div class="nom">Atrapa los topos</div><div class="des">Toca a los que se asoman</div></a>
+    <a class="juego" href="ladrillos.html"><div class="ico">&#127934;</div><div class="nom">Rompe ladrillos</div><div class="des">Que no se caiga la pelota</div></a>
+    <a class="juego" href="globos.html"><div class="ico">&#127880;</div><div class="nom">Globos</div><div class="des">Revi&eacute;ntalos con calma</div></a>
+  </div>
+
+  <h2>Para relajarse</h2>
+  <div class="lista">
+    <a class="juego" href="pintar.html"><div class="ico">&#127912;</div><div class="nom">Pintar</div><div class="des">Dibuja con el dedo y pon sellitos</div></a>
+    <a class="juego" href="piano.html"><div class="ico">&#127929;</div><div class="nom">Piano</div><div class="des">Toca libre o aprende canciones</div></a>
   </div>
 <script>
   // En modo app (desde la pantalla de inicio) los enlaces normales abrirían Safari;

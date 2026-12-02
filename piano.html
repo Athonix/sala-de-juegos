@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="es" manifest="tiendita.appcache">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Piano">
+<link rel="apple-touch-icon" href="iconos/piano.png">
+<title>Piano</title>
+<link rel="stylesheet" href="comun.css">
+<style>
+  #teclado { position: absolute; }
+  .bl { position: absolute; background: #fffdf7; border: 2px solid #3b2f22; border-radius: 0 0 14px 14px; text-align: center; color: #7a6650; font-size: 20px; }
+  .ng { position: absolute; background: #2b2622; border-radius: 0 0 10px 10px; z-index: 2; }
+  .bl.on { background: #f6dc9a; }
+  .ng.on { background: #6b5a48; }
+  .bl.sig { background: #bfe3a6; }
+  #canciones { position: absolute; left: 0; right: 0; top: 96px; text-align: center; }
+  #canciones .btn { margin: 6px; }
+  #canciones .btn.act { background: #d9822b; }
+  #letra { position: absolute; left: 0; right: 0; text-align: center; font-size: 26px; color: #7a6650; }
+</style>
+</head>
+<body>
+<div id="barra">
+  <button id="volver" class="btn claro">&#8592; Inicio</button>
+  <button id="sonido" class="btn claro"></button>
+  <div id="titulo">Piano</div>
+  <div id="info">Toca libre o elige una canci&oacute;n</div>
+</div>
+<div id="canciones">
+  <button class="btn claro" data-c="libre">&#127929; Libre</button>
+  <button class="btn" data-c="0">&#11088; Estrellita</button>
+  <button class="btn" data-c="1">&#127874; Cumplea&ntilde;os feliz</button>
+  <button class="btn" data-c="2">&#127926; Oda a la alegr&iacute;a</button>
+</div>
+<div id="letra"></div>
+<div id="teclado"></div>
+<div id="aviso"></div>
+<div id="capa"><div id="caja"><h2 id="ctitulo"></h2><p id="ctexto"></p><div id="cbotones"></div></div></div>
+<script src="comun.js"></script>
+<script>
+(function () {
+  'use strict';
+  // teclas blancas de Do4 a Sol5
+  var BLANCAS = ['C4', 'D4', 'E4', 'F4', 'G4', 'A4', 'B4', 'C5', 'D5', 'E5', 'F5', 'G5'];
+  var NOMBRES = { C: 'Do', D: 'Re', E: 'Mi', F: 'Fa', G: 'Sol', A: 'La', B: 'Si' };
+  var SEMI = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+  function frec(n) { var oct = +n.charAt(n.length - 1), base = n.charAt(0), s = SEMI[base] + (n.length === 3 ? 1 : 0); return 440 * Math.pow(2, ((oct - 4) * 12 + s - 9) / 12); }
+  var CANCIONES = [
+    'C4 C4 G4 G4 A4 A4 G4 F4 F4 E4 E4 D4 D4 C4 G4 G4 F4 F4 E4 E4 D4 G4 G4 F4 F4 E4 E4 D4 C4 C4 G4 G4 A4 A4 G4 F4 F4 E4 E4 D4 D4 C4',
+    'G4 G4 A4 G4 C5 B4 G4 G4 A4 G4 D5 C5 G4 G4 G5 E5 C5 B4 A4 F5 F5 E5 C5 D5 C5',
+    'E4 E4 F4 G4 G4 F4 E4 D4 C4 C4 D4 E4 E4 D4 D4 E4 E4 F4 G4 G4 F4 E4 D4 C4 C4 D4 E4 D4 C4 C4'
+  ];
+  var teclado = J.$('teclado'), teclas = {}, cancion = null, pos = 0;
+
+  for (var i = 0; i < BLANCAS.length; i++) {
+    var b = document.createElement('div'); b.className = 'bl'; b.nota = BLANCAS[i];
+    b.innerHTML = NOMBRES[BLANCAS[i].charAt(0)];
+    teclado.appendChild(b); teclas[b.nota] = b;
+    var base = BLANCAS[i].charAt(0);
+    if (i < BLANCAS.length - 1 && base !== 'E' && base !== 'B') {
+      var n = document.createElement('div'); n.className = 'ng'; n.nota = base + '#' + BLANCAS[i].charAt(1); n.idx = i;
+      teclado.appendChild(n); teclas[n.nota] = n;
+    }
+  }
+  function maquetar() {
+    var W = J.ancho(), H = J.alto();
+    var ancho = Math.floor((W - 20) / BLANCAS.length), alto = Math.min(H - 300, ancho * 4.2);
+    teclado.style.left = Math.floor((W - ancho * BLANCAS.length) / 2) + 'px';
+    teclado.style.top = (H - alto - 20) + 'px';
+    J.$('letra').style.top = (H - alto - 70) + 'px';
+    var k = 0;
+    for (var i = 0; i < teclado.childNodes.length; i++) {
+      var t = teclado.childNodes[i];
+      if (t.className.indexOf('bl') === 0) {
+        t.style.left = (k * ancho) + 'px'; t.style.top = '0px'; t.style.width = ancho + 'px'; t.style.height = alto + 'px';
+        t.style.lineHeight = (alto * 1.75) + 'px'; k++;
+      } else {
+        var nw = Math.floor(ancho * 0.6);
+        t.style.left = ((t.idx + 1) * ancho - nw / 2) + 'px'; t.style.top = '0px'; t.style.width = nw + 'px'; t.style.height = Math.floor(alto * 0.6) + 'px';
+      }
+    }
+  }
+  function pintar() {
+    for (var n in teclas) teclas[n].className = teclas[n].className.split(' ')[0];
+    if (cancion !== null) {
+      var notas = CANCIONES[cancion].split(' ');
+      teclas[notas[pos]].className += ' sig';
+      J.$('letra').innerHTML = 'Toca la tecla verde (' + (pos + 1) + ' de ' + notas.length + ')';
+    } else J.$('letra').innerHTML = '';
+  }
+  function tocar(t) {
+    J.tono(frec(t.nota), 0.6, 'triangle');
+    var cl = t.className.split(' ')[0];
+    t.className = cl + ' on';
+    setTimeout(function () { pintar(); }, 180);
+    if (cancion !== null) {
+      var notas = CANCIONES[cancion].split(' ');
+      if (t.nota === notas[pos]) {
+        pos++;
+        if (pos >= notas.length) {
+          cancion = null; pos = 0;
+          setTimeout(function () { J.dialogo('¡Qué bonito! 🎶', 'Tocaste la canción completa.', [{ texto: 'Seguir', accion: pintar }]); }, 600);
+        }
+      }
+    }
+  }
+  // varios dedos a la vez
+  teclado.addEventListener('touchstart', function (e) {
+    e.preventDefault();
+    for (var i = 0; i < e.changedTouches.length; i++) {
+      var t = J.subir(e.changedTouches[i].target, 'nota', teclado);
+      if (t) tocar(t);
+    }
+  }, false);
+  teclado.addEventListener('mousedown', function (e) { var t = J.subir(e.target, 'nota', teclado); if (t) tocar(t); }, false);
+
+  var bs = J.$('canciones').getElementsByTagName('button');
+  for (i = 0; i < bs.length; i++) bs[i].onclick = function () {
+    var c = this.getAttribute('data-c');
+    cancion = c === 'libre' ? null : +c; pos = 0;
+    pintar();
+  };
+
+  J.iniciarBarra();
+  J.alRedimensionar(maquetar);
+  maquetar(); pintar();
+})();
+</script>
+</body>
+</html>

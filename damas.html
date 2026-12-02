@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="es" manifest="tiendita.appcache">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Damas">
+<link rel="apple-touch-icon" href="iconos/damas.png">
+<title>Damas</title>
+<link rel="stylesheet" href="comun.css">
+<style>
+  #tab { position: absolute; border: 8px solid #3b2f22; border-radius: 10px; background: #3b2f22; }
+  .c { position: absolute; }
+  .c.cl { background: #f1dfbd; }
+  .c.os { background: #9a6a42; }
+  .c.dest { background: #c9a55a; }
+  .c.dest:after { content: ''; position: absolute; left: 35%; top: 35%; width: 30%; height: 30%; border-radius: 50%; background: rgba(255,255,255,0.7); }
+  .p { position: absolute; left: 0; top: 0; border-radius: 50%; text-align: center; color: #f6dc9a; font-weight: 800;
+    -webkit-transition: -webkit-transform 0.25s; transition: transform 0.25s; }
+  .p.j { background: #c0392b; box-shadow: inset 0 -6px 0 rgba(0,0,0,0.25), 0 0 0 3px #8e2a20 inset; }
+  .p.m { background: #2b2622; box-shadow: inset 0 -6px 0 rgba(255,255,255,0.08), 0 0 0 3px #000 inset; }
+  .p.sel { box-shadow: 0 0 0 6px #f2c230; }
+  .p.debe { -webkit-animation: lat 0.9s infinite; animation: lat 0.9s infinite; }
+  @-webkit-keyframes lat { 50% { opacity: 0.5; } }
+  @keyframes lat { 50% { opacity: 0.5; } }
+  #lado { position: absolute; font-size: 24px; text-align: center; line-height: 1.5; }
+</style>
+</head>
+<body>
+<div id="barra">
+  <button id="volver" class="btn claro">&#8592; Inicio</button>
+  <button id="sonido" class="btn claro"></button>
+  <div id="titulo">Damas</div>
+  <div id="info">T&uacute; juegas con las rojas</div>
+</div>
+<div id="tab"></div>
+<div id="lado"></div>
+<div id="aviso"></div>
+<div id="capa"><div id="caja"><h2 id="ctitulo"></h2><p id="ctexto"></p><div id="cbotones"></div></div></div>
+<script src="comun.js"></script>
+<script>
+(function () {
+  'use strict';
+  var N = 8, CLAVE = 'abuela-damas-v1';
+  // 0 vacío, 1 roja, 2 dama roja, 3 negra (compu), 4 dama negra
+  var tab = J.$('tab'), lado = J.$('lado'), b = [], cel = 60, sel = null, cadena = null, ocupado = false, turno = 1;
+  var casillas = [], fichasEl = [];
+
+  function de(v) { return v === 1 || v === 2 ? 1 : v === 3 || v === 4 ? 2 : 0; }
+  function reina(v) { return v === 2 || v === 4; }
+  function dentro(f, c) { return f >= 0 && f < N && c >= 0 && c < N; }
+
+  function movimientos(bb, f, c, soloCaptura) {
+    var v = bb[f][c], q = de(v), r = [];
+    var dirsF = reina(v) ? [-1, 1] : (q === 1 ? [-1] : [1]);
+    for (var i = 0; i < dirsF.length; i++) for (var dc = -1; dc <= 1; dc += 2) {
+      var df = dirsF[i], f1 = f + df, c1 = c + dc;
+      if (!dentro(f1, c1)) continue;
+      if (!bb[f1][c1]) { if (!soloCaptura) r.push({ f: f, c: c, tf: f1, tc: c1, cap: null }); }
+      else if (de(bb[f1][c1]) === 3 - q && dentro(f1 + df, c1 + dc) && !bb[f1 + df][c1 + dc]) r.push({ f: f, c: c, tf: f1 + df, tc: c1 + dc, cap: [f1, c1] });
+    }
+    return r;
+  }
+  function todas(bb, q) {
+    var caps = [], norm = [];
+    for (var f = 0; f < N; f++) for (var c = 0; c < N; c++) if (de(bb[f][c]) === q) {
+      var m = movimientos(bb, f, c, false);
+      for (var k = 0; k < m.length; k++) (m[k].cap ? caps : norm).push(m[k]);
+    }
+    return caps.length ? caps : norm;   // si puedes comer, debes comer
+  }
+  function aplicar(bb, m) {
+    var v = bb[m.f][m.c];
+    bb[m.tf][m.tc] = v; bb[m.f][m.c] = 0;
+    if (m.cap) bb[m.cap[0]][m.cap[1]] = 0;
+    var corona = false;
+    if (v === 1 && m.tf === 0) { bb[m.tf][m.tc] = 2; corona = true; }
+    if (v === 3 && m.tf === N - 1) { bb[m.tf][m.tc] = 4; corona = true; }
+    return corona;
+  }
+  function copia(bb) { var r = []; for (var f = 0; f < N; f++) r.push(bb[f].slice()); return r; }
+
+  function maquetar() {
+    var W = J.ancho(), H = J.alto(), horiz = W > H + 100;
+    var l = Math.min(horiz ? W - 280 : W - 30, H - (horiz ? 110 : 200));
+    cel = Math.floor((l - 16) / N);
+    var total = cel * N;
+    tab.style.width = tab.style.height = (total + 16) + 'px';
+    var x = horiz ? Math.floor((W - 240 - total) / 2) : Math.floor((W - total - 16) / 2);
+    var y = 86 + Math.floor(((horiz ? H - 96 : H - 180) - total - 16) / 2);
+    tab.style.left = x + 'px'; tab.style.top = y + 'px';
+    for (var k = 0; k < 64; k++) {
+      var cs = casillas[k];
+      cs.style.left = ((k % N) * cel) + 'px'; cs.style.top = (Math.floor(k / N) * cel) + 'px';
+      cs.style.width = cs.style.height = cel + 'px';
+    }
+    if (horiz) { lado.style.left = (x + total + 52) + 'px'; lado.style.top = (y + 40) + 'px'; lado.style.width = (W - x - total - 56) + 'px'; }
+    else { lado.style.left = '0px'; lado.style.width = W + 'px'; lado.style.top = (y + total + 26) + 'px'; }
+    pintar();
+  }
+  for (var k = 0; k < 64; k++) {
+    var cs = document.createElement('div');
+    cs.className = 'c ' + ((Math.floor(k / N) + k % N) % 2 ? 'os' : 'cl');
+    cs.f = Math.floor(k / N); cs.cc = k % N;
+    tab.appendChild(cs); casillas.push(cs);
+  }
+
+  function pintar() {
+    var i;
+    for (i = 0; i < fichasEl.length; i++) tab.removeChild(fichasEl[i]);
+    fichasEl = [];
+    var legales = turno === 1 && !ocupado ? (cadena ? movimientos(b, cadena.f, cadena.c, true) : todas(b, 1)) : [];
+    var hayCaptura = legales.length && legales[0].cap;
+    var destinos = {};
+    if (sel) for (i = 0; i < legales.length; i++) if (legales[i].f === sel.f && legales[i].c === sel.c) destinos[legales[i].tf * N + legales[i].tc] = 1;
+    for (i = 0; i < 64; i++) casillas[i].className = 'c ' + ((casillas[i].f + casillas[i].cc) % 2 ? 'os' : 'cl') + (destinos[i] ? ' dest' : '');
+    var d = Math.floor(cel * 0.8), m = Math.floor(cel * 0.1);
+    for (var f = 0; f < N; f++) for (var c = 0; c < N; c++) {
+      var v = b[f][c];
+      if (!v) continue;
+      var el = document.createElement('div');
+      var debe = false;
+      if (hayCaptura && !sel) for (i = 0; i < legales.length; i++) if (legales[i].f === f && legales[i].c === c) debe = true;
+      el.className = 'p ' + (de(v) === 1 ? 'j' : 'm') + (sel && sel.f === f && sel.c === c ? ' sel' : '') + (debe ? ' debe' : '');
+      el.style.width = el.style.height = el.style.lineHeight = d + 'px';
+      el.style.fontSize = Math.floor(d * 0.55) + 'px';
+      el.innerHTML = reina(v) ? '&#9733;' : '';
+      J.mover(el, c * cel + m, f * cel + m);
+      el.style.pointerEvents = 'none';
+      tab.appendChild(el); fichasEl.push(el);
+    }
+    var r = 0, n = 0;
+    for (f = 0; f < N; f++) for (c = 0; c < N; c++) { if (de(b[f][c]) === 1) r++; else if (de(b[f][c]) === 2) n++; }
+    lado.innerHTML = 'Tus fichas: <b>' + r + '</b><br>Las de la compu: <b>' + n + '</b>' + (hayCaptura && turno === 1 ? '<br><span style="color:#c0392b">¡Puedes comer! Es obligatorio.</span>' : '');
+  }
+
+  function fin(gana) {
+    ocupado = true; J.borrar(CLAVE);
+    if (gana === 1) { J.fanfarria(); J.dialogo('¡Ganaste! 🎉', 'Le ganaste a la compu.', [{ texto: 'Otra vez', accion: nueva }]); }
+    else { J.triste(); J.dialogo('Ganó la compu', 'La próxima será.', [{ texto: 'Otra vez', accion: nueva }]); }
+  }
+
+  function compu() {
+    var opciones = cadena ? movimientos(b, cadena.f, cadena.c, true) : todas(b, 2);
+    if (!opciones.length) { if (cadena) { cadena = null; turnoAbuela(); } else fin(1); return; }
+    var mejor = -1e9, el = null;
+    for (var i = 0; i < opciones.length; i++) {
+      var m = opciones[i], b2 = copia(b), puntos = 0;
+      if (aplicar(b2, m)) puntos += 6;
+      if (m.cap) puntos += 10;
+      var resp = todas(b2, 1);
+      for (var k = 0; k < resp.length; k++) if (resp[k].cap) { puntos -= 8; break; }
+      puntos += Math.random() * 3;
+      if (puntos > mejor) { mejor = puntos; el = m; }
+    }
+    var corona = aplicar(b, el);
+    J.tono(el.cap ? 260 : 330, 0.1, 'triangle');
+    if (el.cap && !corona && movimientos(b, el.tf, el.tc, true).length) { cadena = { f: el.tf, c: el.tc }; pintar(); setTimeout(compu, 600); return; }
+    cadena = null;
+    turnoAbuela();
+  }
+  function turnoAbuela() {
+    turno = 1; ocupado = false; sel = null;
+    if (!todas(b, 1).length) { pintar(); fin(2); return; }
+    J.$('info').innerHTML = 'Te toca';
+    pintar();
+    J.guardar(CLAVE, b);
+  }
+
+  J.toque(tab, function (x, y, obj) {
+    if (ocupado || turno !== 1) return;
+    var cs = J.subir(obj, 'cc', tab);
+    if (!cs) return;
+    var f = cs.f, c = cs.cc;
+    var legales = cadena ? movimientos(b, cadena.f, cadena.c, true) : todas(b, 1);
+    if (de(b[f][c]) === 1 && !cadena) {
+      var tiene = false;
+      for (var i = 0; i < legales.length; i++) if (legales[i].f === f && legales[i].c === c) tiene = true;
+      if (!tiene) { J.aviso(legales.length && legales[0].cap ? 'Debes comer con otra' : 'Esa no se puede mover'); return; }
+      sel = { f: f, c: c }; J.tono(600, 0.05); pintar(); return;
+    }
+    if (!sel) return;
+    for (i = 0; i < legales.length; i++) {
+      var m = legales[i];
+      if (m.f === sel.f && m.c === sel.c && m.tf === f && m.tc === c) {
+        var corona = aplicar(b, m);
+        J.tono(m.cap ? 700 : 520, 0.1, 'triangle');
+        if (corona) J.aviso('¡Dama! ★');
+        if (m.cap && !corona && movimientos(b, f, c, true).length) {
+          cadena = { f: f, c: c }; sel = { f: f, c: c }; pintar(); J.aviso('¡Sigue comiendo!'); return;
+        }
+        cadena = null; sel = null; turno = 2; ocupado = true; pintar();
+        J.$('info').innerHTML = 'Piensa la compu&hellip;';
+        setTimeout(compu, 700);
+        return;
+      }
+    }
+  });
+
+  function nueva() {
+    b = [];
+    for (var f = 0; f < N; f++) {
+      b.push([]);
+      for (var c = 0; c < N; c++) b[f].push((f + c) % 2 ? (f < 3 ? 3 : f > 4 ? 1 : 0) : 0);
+    }
+    cadena = null; turnoAbuela();
+  }
+
+  J.iniciarBarra();
+  J.alRedimensionar(maquetar);
+  var g = J.cargar(CLAVE);
+  if (g && g.length === N) { b = g; turnoAbuela(); } else nueva();
+  maquetar();
+})();
+</script>
+</body>
+</html>

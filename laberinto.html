@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="es" manifest="tiendita.appcache">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Laberinto">
+<link rel="apple-touch-icon" href="iconos/laberinto.png">
+<title>Laberinto</title>
+<link rel="stylesheet" href="comun.css">
+<style>
+  #lienzo { position: absolute; }
+</style>
+</head>
+<body>
+<div id="barra">
+  <button id="volver" class="btn claro">&#8592; Inicio</button>
+  <button id="sonido" class="btn claro"></button>
+  <div id="titulo">Laberinto</div>
+  <div id="info">Lleva la catarina hasta la flor con el dedo</div>
+</div>
+<canvas id="lienzo"></canvas>
+<div id="aviso"></div>
+<div id="capa"><div id="caja"><h2 id="ctitulo"></h2><p id="ctexto"></p><div id="cbotones"></div></div></div>
+<script src="comun.js"></script>
+<script>
+(function () {
+  'use strict';
+  var CLAVE = 'abuela-laberinto-v1';
+  var lienzo = J.$('lienzo'), ctx = lienzo.getContext('2d');
+  var nivel = (J.cargar(CLAVE) || {}).nivel || 1;
+  var C = 5, F = 4, cel = 60, paredes = [], cam = [], yo = 0, meta = 0, arrastrando = false, listo = false;
+  // paredes[i] = [arriba, derecha, abajo, izquierda]
+
+  function generar() {
+    var W = J.ancho(), H = J.alto();
+    C = Math.min(16, 4 + nivel);
+    F = Math.max(3, Math.round(C * (H - 110) / (W - 30)));
+    paredes = []; var visto = [];
+    for (var i = 0; i < C * F; i++) { paredes.push([1, 1, 1, 1]); visto.push(false); }
+    var pila = [0]; visto[0] = true;
+    while (pila.length) {
+      var a = pila[pila.length - 1], f = Math.floor(a / C), c = a % C, ops = [];
+      if (f > 0 && !visto[a - C]) ops.push([a - C, 0, 2]);
+      if (c < C - 1 && !visto[a + 1]) ops.push([a + 1, 1, 3]);
+      if (f < F - 1 && !visto[a + C]) ops.push([a + C, 2, 0]);
+      if (c > 0 && !visto[a - 1]) ops.push([a - 1, 3, 1]);
+      if (!ops.length) { pila.pop(); continue; }
+      var o = J.uno(ops);
+      paredes[a][o[1]] = 0; paredes[o[0]][o[2]] = 0;
+      visto[o[0]] = true; pila.push(o[0]);
+    }
+    yo = 0; meta = C * F - 1; cam = [0]; listo = true;
+    maquetar();
+  }
+  function maquetar() {
+    if (!listo) return;
+    var W = J.ancho(), H = J.alto();
+    cel = Math.floor(Math.min((W - 30) / C, (H - 110) / F));
+    lienzo.width = cel * C + 8; lienzo.height = cel * F + 8;
+    lienzo.style.width = lienzo.width + 'px'; lienzo.style.height = lienzo.height + 'px';
+    lienzo.style.left = Math.floor((W - lienzo.width) / 2) + 'px';
+    lienzo.style.top = (88 + Math.floor((H - 100 - lienzo.height) / 2)) + 'px';
+    dibujar();
+  }
+  function centro(i) { return [4 + (i % C) * cel + cel / 2, 4 + Math.floor(i / C) * cel + cel / 2]; }
+  function dibujar() {
+    ctx.fillStyle = '#fffaf0'; ctx.fillRect(0, 0, lienzo.width, lienzo.height);
+    // camino recorrido
+    ctx.strokeStyle = '#f2c48d'; ctx.lineWidth = cel * 0.35; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.beginPath();
+    for (var k = 0; k < cam.length; k++) { var p = centro(cam[k]); if (k) ctx.lineTo(p[0], p[1]); else ctx.moveTo(p[0], p[1]); }
+    ctx.stroke();
+    ctx.strokeStyle = '#3b2f22'; ctx.lineWidth = Math.max(4, cel * 0.1); ctx.lineCap = 'round';
+    ctx.beginPath();
+    for (var i = 0; i < C * F; i++) {
+      var x = 4 + (i % C) * cel, y = 4 + Math.floor(i / C) * cel, w = paredes[i];
+      if (w[0]) { ctx.moveTo(x, y); ctx.lineTo(x + cel, y); }
+      if (w[1]) { ctx.moveTo(x + cel, y); ctx.lineTo(x + cel, y + cel); }
+      if (w[2]) { ctx.moveTo(x, y + cel); ctx.lineTo(x + cel, y + cel); }
+      if (w[3]) { ctx.moveTo(x, y); ctx.lineTo(x, y + cel); }
+    }
+    ctx.stroke();
+    ctx.fillStyle = '#000'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = Math.floor(cel * 0.7) + 'px "Apple Color Emoji", sans-serif';
+    var m = centro(meta); ctx.fillText('🌸', m[0], m[1]);
+    var y0 = centro(yo); ctx.fillText('🐞', y0[0], y0[1]);
+    J.$('titulo').innerHTML = 'Laberinto &middot; nivel ' + nivel;
+  }
+  function celdaEn(x, y) {
+    var r = lienzo.getBoundingClientRect();
+    var c = Math.floor((x - r.left - 4) / cel), f = Math.floor((y - r.top - 4) / cel);
+    if (c < 0 || f < 0 || c >= C || f >= F) return -1;
+    return f * C + c;
+  }
+  function abierto(a, b) {
+    if (b === a - C) return !paredes[a][0];
+    if (b === a + 1 && a % C < C - 1) return !paredes[a][1];
+    if (b === a + C) return !paredes[a][2];
+    if (b === a - 1 && a % C > 0) return !paredes[a][3];
+    return false;
+  }
+  function hacia(x, y) {
+    var d = celdaEn(x, y);
+    if (d < 0 || d === yo) return;
+    // si el dedo se adelantó varias casillas, avanza paso a paso mientras no haya pared
+    var movio = false;
+    for (var n = 0; n < C + F && yo !== d && yo !== meta; n++) {
+      var fy = Math.floor(yo / C), cy = yo % C, fd = Math.floor(d / C), cd = d % C, sig;
+      if (Math.abs(fd - fy) >= Math.abs(cd - cy)) sig = yo + (fd > fy ? C : -C); else sig = yo + (cd > cy ? 1 : -1);
+      if (!abierto(yo, sig)) {
+        // probar el otro eje
+        if (cd !== cy && fd !== fy) { sig = Math.abs(fd - fy) >= Math.abs(cd - cy) ? yo + (cd > cy ? 1 : -1) : yo + (fd > fy ? C : -C); if (!abierto(yo, sig)) break; }
+        else break;
+      }
+      yo = sig; movio = true;
+      if (cam.length > 1 && cam[cam.length - 2] === sig) cam.pop(); else cam.push(sig);
+    }
+    if (!movio) return;
+    J.tono(400 + (cam.length % 8) * 40, 0.03, 'triangle');
+    dibujar();
+    if (yo === meta) {
+      arrastrando = false; listo = false;
+      nivel++; J.guardar(CLAVE, { nivel: nivel }); J.fanfarria();
+      setTimeout(function () { J.dialogo('¡Llegaste! 🌸', 'La catarina encontró la flor.', [{ texto: 'Siguiente laberinto', accion: generar }]); }, 400);
+    }
+  }
+  function empieza(x, y) {
+    if (!listo) return;
+    var d = celdaEn(x, y);
+    arrastrando = d === yo || abierto(yo, d);
+    if (d !== yo && arrastrando) hacia(x, y);
+    if (!arrastrando) J.aviso('Arrastra desde la catarina 🐞');
+  }
+  lienzo.addEventListener('touchstart', function (e) { e.preventDefault(); empieza(e.touches[0].clientX, e.touches[0].clientY); }, false);
+  lienzo.addEventListener('touchmove', function (e) { e.preventDefault(); if (arrastrando) hacia(e.touches[0].clientX, e.touches[0].clientY); }, false);
+  lienzo.addEventListener('touchend', function (e) { e.preventDefault(); arrastrando = false; }, false);
+  lienzo.addEventListener('mousedown', function (e) { empieza(e.clientX, e.clientY); }, false);
+  window.addEventListener('mousemove', function (e) { if (arrastrando) hacia(e.clientX, e.clientY); }, false);
+  window.addEventListener('mouseup', function () { arrastrando = false; }, false);
+
+  J.iniciarBarra();
+  J.alRedimensionar(maquetar);
+  generar();
+})();
+</script>
+</body>
+</html>

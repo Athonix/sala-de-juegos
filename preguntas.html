@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="es" manifest="tiendita.appcache">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Preguntas">
+<link rel="apple-touch-icon" href="iconos/preguntas.png">
+<title>Preguntas</title>
+<link rel="stylesheet" href="comun.css">
+<style>
+  #zona { position: absolute; left: 50%; top: 100px; width: 760px; margin-left: -380px; text-align: center; }
+  #tema { font-size: 22px; color: #7a6650; margin-bottom: 10px; }
+  #preg { font-size: 34px; font-weight: 700; line-height: 1.3; margin-bottom: 30px; min-height: 90px; }
+  .op { display: block; width: 100%; margin: 0 0 16px 0; padding: 20px; border: 3px solid #e3d5bc; border-radius: 18px;
+    background: #fffaf0; color: #3b2f22; font-family: inherit; font-size: 28px; font-weight: 600; text-align: left; }
+  .op.bien { background: #8fbf6a; border-color: #5f9a3e; color: #fff; }
+  .op.mal { background: #e46a5e; border-color: #b0503f; color: #fff; }
+  #dato { font-size: 22px; color: #7a6650; margin-top: 6px; line-height: 1.4; min-height: 30px; }
+  #sig { margin-top: 14px; display: none; }
+  @media (max-width: 800px) { #zona { width: 92%; left: 4%; margin-left: 0; } }
+</style>
+</head>
+<body>
+<div id="barra">
+  <button id="volver" class="btn claro">&#8592; Inicio</button>
+  <button id="sonido" class="btn claro"></button>
+  <div id="titulo">Preguntas</div>
+  <div id="info"></div>
+</div>
+<div id="zona">
+  <div id="tema"></div>
+  <div id="preg"></div>
+  <div id="ops"></div>
+  <div id="dato"></div>
+  <button class="btn" id="sig">Siguiente pregunta &#8594;</button>
+</div>
+<div id="aviso"></div>
+<div id="capa"><div id="caja"><h2 id="ctitulo"></h2><p id="ctexto"></p><div id="cbotones"></div></div></div>
+<script src="comun.js"></script>
+<script>
+(function () {
+  'use strict';
+  var CLAVE = 'abuela-preguntas-v1';
+  // [tema, pregunta, respuesta correcta, otras opciones..., dato curioso]
+  var P = [
+    ['México', '¿Cuál es la capital de México?', 'Ciudad de México', 'Guadalajara', 'Monterrey', 'Puebla', ''],
+    ['México', '¿Qué animal aparece en el escudo de México?', 'Un águila', 'Un jaguar', 'Un caballo', 'Un toro', 'El águila devora una serpiente parada sobre un nopal.'],
+    ['México', '¿Qué día se celebra la Independencia de México?', '16 de septiembre', '20 de noviembre', '5 de mayo', '1 de mayo', 'El Grito se da la noche del 15.'],
+    ['México', '¿Qué se conmemora el 20 de noviembre?', 'La Revolución Mexicana', 'La Independencia', 'La Batalla de Puebla', 'La Constitución', 'La Revolución inició en 1910.'],
+    ['México', '¿En qué estado está Chichén Itzá?', 'Yucatán', 'Chiapas', 'Oaxaca', 'Quintana Roo', ''],
+    ['México', '¿Cuál es el volcán más alto de México?', 'Pico de Orizaba', 'Popocatépetl', 'Iztaccíhuatl', 'Nevado de Toluca', 'También se llama Citlaltépetl.'],
+    ['México', '¿De qué estado es típico el mole poblano?', 'Puebla', 'Jalisco', 'Sonora', 'Veracruz', ''],
+    ['México', '¿Qué flor se pone en las ofrendas de Día de Muertos?', 'Cempasúchil', 'Rosa', 'Girasol', 'Tulipán', ''],
+    ['México', '¿De qué estado es el tequila?', 'Jalisco', 'Oaxaca', 'Chihuahua', 'Yucatán', 'Viene de la ciudad de Tequila, Jalisco.'],
+    ['México', '¿Quién pintó muchos murales y fue esposo de Frida Kahlo?', 'Diego Rivera', 'José Clemente Orozco', 'Rufino Tamayo', 'David Alfaro Siqueiros', ''],
+    ['México', '¿Quién fue el cura que inició la Independencia?', 'Miguel Hidalgo', 'José María Morelos', 'Benito Juárez', 'Vicente Guerrero', ''],
+    ['México', '¿Qué presidente nació en Guelatao, Oaxaca?', 'Benito Juárez', 'Porfirio Díaz', 'Lázaro Cárdenas', 'Francisco I. Madero', ''],
+    ['México', '¿Cuántos estados tiene México?', '32 entidades (31 estados y la capital)', '25', '28', '40', ''],
+    ['México', '¿En qué ciudad está el Castillo de Chapultepec?', 'Ciudad de México', 'Guanajuato', 'Querétaro', 'Morelia', ''],
+    ['México', '¿Qué bebida caliente se hace con masa de maíz?', 'Atole', 'Café de olla', 'Chocolate', 'Ponche', ''],
+    ['Naturaleza', '¿Cuántas patas tiene una araña?', '8', '6', '10', '4', ''],
+    ['Naturaleza', '¿Cuál es el animal terrestre más grande?', 'El elefante', 'La jirafa', 'El hipopótamo', 'El rinoceronte', ''],
+    ['Naturaleza', '¿Qué animal es el más alto del mundo?', 'La jirafa', 'El elefante', 'El camello', 'El avestruz', ''],
+    ['Naturaleza', '¿Qué mariposa viaja cada año de Canadá a Michoacán?', 'La monarca', 'La morfo azul', 'La cebra', 'La cola de golondrina', ''],
+    ['Naturaleza', '¿De qué se alimentan las abejas?', 'Del néctar de las flores', 'De hojas', 'De insectos', 'De semillas', ''],
+    ['Naturaleza', '¿Cuál es el océano más grande?', 'El Pacífico', 'El Atlántico', 'El Índico', 'El Ártico', ''],
+    ['Naturaleza', '¿Qué planeta es conocido como el planeta rojo?', 'Marte', 'Venus', 'Júpiter', 'Saturno', ''],
+    ['Naturaleza', '¿Cuál es el planeta más grande del sistema solar?', 'Júpiter', 'Saturno', 'La Tierra', 'Neptuno', ''],
+    ['Naturaleza', '¿Qué planeta tiene anillos muy famosos?', 'Saturno', 'Marte', 'Mercurio', 'Venus', ''],
+    ['Naturaleza', '¿A qué temperatura hierve el agua a nivel del mar?', '100 grados', '50 grados', '80 grados', '150 grados', 'En la Ciudad de México hierve como a 93 grados por la altura.'],
+    ['Naturaleza', '¿Cuántos días tiene un año bisiesto?', '366', '365', '364', '360', ''],
+    ['Naturaleza', '¿Qué gas necesitamos respirar para vivir?', 'Oxígeno', 'Helio', 'Nitrógeno', 'Hidrógeno', ''],
+    ['Naturaleza', '¿Qué animal hace “cocoroco” en la mañana?', 'El gallo', 'El pato', 'El burro', 'La vaca', ''],
+    ['Naturaleza', '¿Cuál de estos animales es un mamífero?', 'La ballena', 'El tiburón', 'La tortuga', 'El cocodrilo', 'Las ballenas respiran aire y amamantan a sus crías.'],
+    ['Cuerpo', '¿Cuántos dientes tiene un adulto con todas sus muelas?', '32', '20', '28', '40', ''],
+    ['Cuerpo', '¿Qué órgano bombea la sangre?', 'El corazón', 'El hígado', 'El pulmón', 'El riñón', ''],
+    ['Cuerpo', '¿Cuál es el hueso más largo del cuerpo?', 'El fémur', 'La costilla', 'El brazo', 'La columna', 'Está en el muslo.'],
+    ['Cocina', '¿De qué fruta se hace el guacamole?', 'Aguacate', 'Limón', 'Tomate', 'Mango', ''],
+    ['Cocina', '¿Con qué se hacen las tortillas tradicionales?', 'Masa de maíz', 'Arroz', 'Papa', 'Avena', ''],
+    ['Cocina', '¿Qué ingrediente hace que el pan esponje?', 'La levadura', 'La sal', 'El azúcar', 'El aceite', ''],
+    ['Cocina', '¿Qué se le pone al pozole rojo para darle color?', 'Chile guajillo o ancho', 'Jitomate', 'Betabel', 'Zanahoria', ''],
+    ['Cocina', '¿Cuántos huevos hay en una docena?', '12', '10', '6', '24', ''],
+    ['Cocina', '¿De qué planta sale el chocolate?', 'Del cacao', 'Del café', 'De la caña', 'Del maíz', 'Los pueblos antiguos de México ya lo tomaban.'],
+    ['Mundo', '¿En qué país está la Torre Eiffel?', 'Francia', 'Italia', 'España', 'Inglaterra', ''],
+    ['Mundo', '¿Cuál es el país más grande del mundo?', 'Rusia', 'Canadá', 'China', 'Estados Unidos', ''],
+    ['Mundo', '¿En qué continente está Egipto?', 'África', 'Asia', 'Europa', 'América', ''],
+    ['Mundo', '¿Qué idioma se habla en Brasil?', 'Portugués', 'Español', 'Inglés', 'Francés', ''],
+    ['Mundo', '¿Cuál es el río más caudaloso del mundo?', 'El Amazonas', 'El Nilo', 'El Bravo', 'El Misisipi', ''],
+    ['Mundo', '¿En qué país están las pirámides de Guiza?', 'Egipto', 'México', 'Perú', 'Grecia', ''],
+    ['Mundo', '¿Quién llegó a América en 1492?', 'Cristóbal Colón', 'Hernán Cortés', 'Américo Vespucio', 'Fernando de Magallanes', ''],
+    ['Arte', '¿Quién escribió “Don Quijote de la Mancha”?', 'Miguel de Cervantes', 'Gabriel García Márquez', 'Octavio Paz', 'Juan Rulfo', ''],
+    ['Arte', '¿Quién escribió “Pedro Páramo”?', 'Juan Rulfo', 'Carlos Fuentes', 'Octavio Paz', 'Elena Poniatowska', ''],
+    ['Arte', '¿Quién pintó la Mona Lisa?', 'Leonardo da Vinci', 'Picasso', 'Van Gogh', 'Miguel Ángel', ''],
+    ['Arte', '¿Cuántas cuerdas tiene una guitarra común?', '6', '4', '5', '8', ''],
+    ['Arte', '¿Qué cantante era conocido como “El Charro de Huentitán”?', 'Vicente Fernández', 'Pedro Infante', 'Jorge Negrete', 'Javier Solís', ''],
+    ['Arte', '¿Qué actor y cantante protagonizó “Nosotros los pobres”?', 'Pedro Infante', 'Jorge Negrete', 'Cantinflas', 'Tin Tan', 'La película es de 1948.'],
+    ['Números', '¿Cuánto es 7 por 8?', '56', '54', '48', '64', ''],
+    ['Números', '¿Cuántos minutos tiene una hora?', '60', '100', '30', '24', ''],
+    ['Números', '¿Cuántos lados tiene un triángulo?', '3', '4', '5', '6', ''],
+    ['Números', '¿Cuántos meses tienen 31 días?', '7', '6', '5', '8', 'Enero, marzo, mayo, julio, agosto, octubre y diciembre.'],
+    ['Números', '¿Cuánto es la mitad de 50?', '25', '20', '30', '15', '']
+  ];
+  var ops = J.$('ops'), actual = null, respondida = false;
+  var est = J.cargar(CLAVE) || { bien: 0, total: 0, vistas: [] };
+
+  function info() { J.$('info').innerHTML = 'Aciertos: ' + est.bien + ' de ' + est.total; }
+  function nueva() {
+    var libres = [];
+    for (var k = 0; k < P.length; k++) if (est.vistas.indexOf(k) < 0) libres.push(k);
+    if (!libres.length) { est.vistas = []; for (k = 0; k < P.length; k++) libres.push(k); }
+    var n = J.uno(libres); actual = P[n]; est.vistas.push(n);
+    respondida = false;
+    J.$('tema').innerHTML = actual[0];
+    J.$('preg').innerHTML = actual[1];
+    J.$('dato').innerHTML = ''; J.$('sig').style.display = 'none';
+    var opciones = J.barajar([actual[2], actual[3], actual[4], actual[5]]);
+    ops.innerHTML = '';
+    for (k = 0; k < 4; k++) {
+      var b = document.createElement('button'); b.className = 'op';
+      b.innerHTML = ['A', 'B', 'C', 'D'][k] + ')&nbsp; ' + opciones[k]; b.resp = opciones[k];
+      ops.appendChild(b);
+    }
+    info();
+  }
+  J.toque(ops, function (x, y, obj) {
+    var b = J.subir(obj, 'resp', ops);
+    if (!b || respondida) return;
+    respondida = true; est.total++;
+    var bs = ops.childNodes;
+    for (var k = 0; k < bs.length; k++) if (bs[k].resp === actual[2]) bs[k].className = 'op bien';
+    if (b.resp === actual[2]) { est.bien++; J.fanfarria(); J.aviso('¡Correcto!'); }
+    else { b.className = 'op mal'; J.tono(200, 0.2); }
+    J.$('dato').innerHTML = actual[6];
+    J.$('sig').style.display = 'inline-block';
+    J.guardar(CLAVE, est); info();
+  });
+  J.$('sig').onclick = nueva;
+
+  J.iniciarBarra();
+  nueva();
+})();
+</script>
+</body>
+</html>

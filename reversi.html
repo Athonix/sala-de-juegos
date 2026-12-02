@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="es" manifest="tiendita.appcache">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Reversi">
+<link rel="apple-touch-icon" href="iconos/reversi.png">
+<title>Reversi</title>
+<link rel="stylesheet" href="comun.css">
+<style>
+  #tab { position: absolute; background: #2f6b3a; border-radius: 16px; border: 8px solid #3b2f22; }
+  .c { position: absolute; border: 1px solid rgba(0,0,0,0.25); }
+  .p { position: absolute; border-radius: 50%; -webkit-transition: background 0.3s; transition: background 0.3s; }
+  .p.n { background: #2b2622; box-shadow: inset 0 -5px 0 rgba(255,255,255,0.08); }
+  .p.b { background: #fbf6ea; box-shadow: inset 0 -5px 0 rgba(0,0,0,0.12); }
+  .p.ok { background: rgba(255,255,255,0.28); }
+  .p.ult { box-shadow: 0 0 0 4px #f2c230; }
+  #lado { position: absolute; font-size: 26px; line-height: 1.6; text-align: center; }
+  #lado .btn { margin-top: 18px; }
+</style>
+</head>
+<body>
+<div id="barra">
+  <button id="volver" class="btn claro">&#8592; Inicio</button>
+  <button id="sonido" class="btn claro"></button>
+  <div id="titulo">Reversi</div>
+  <div id="info">T&uacute; juegas con las negras</div>
+</div>
+<div id="tab"></div>
+<div id="lado"></div>
+<div id="aviso"></div>
+<div id="capa"><div id="caja"><h2 id="ctitulo"></h2><p id="ctexto"></p><div id="cbotones"></div></div></div>
+<script src="comun.js"></script>
+<script>
+(function () {
+  'use strict';
+  var N = 8, CLAVE = 'abuela-reversi-v1';
+  var tab = J.$('tab'), lado = J.$('lado'), t = [], piezas = [], turno = 1, ocupado = false, ultima = -1;
+  // 1 = negras (abuela), 2 = blancas (compu)
+  var PESO = [
+    [100, -20, 10, 5, 5, 10, -20, 100], [-20, -40, -2, -2, -2, -2, -40, -20], [10, -2, 1, 1, 1, 1, -2, 10], [5, -2, 1, 0, 0, 1, -2, 5],
+    [5, -2, 1, 0, 0, 1, -2, 5], [10, -2, 1, 1, 1, 1, -2, 10], [-20, -40, -2, -2, -2, -2, -40, -20], [100, -20, 10, 5, 5, 10, -20, 100]];
+  var DIRS = [[-1, -1], [-1, 0], [-1, 1], [0, -1], [0, 1], [1, -1], [1, 0], [1, 1]];
+
+  for (var i = 0; i < 64; i++) {
+    var c = document.createElement('div'); c.className = 'c'; tab.appendChild(c);
+    var p = document.createElement('div'); p.className = 'p'; p.pos = i; tab.appendChild(p); piezas.push(p);
+  }
+  function maquetar() {
+    var W = J.ancho(), H = J.alto();
+    var horiz = W > H + 100;
+    var lad = Math.min(horiz ? W - 300 : W - 30, H - (horiz ? 120 : 250));
+    var cel = Math.floor((lad - 16) / N), total = cel * N;
+    tab.style.width = tab.style.height = (total + 16) + 'px';
+    var x = horiz ? Math.floor((W - 260 - total) / 2) : Math.floor((W - total - 16) / 2);
+    var y = 86 + Math.floor(((horiz ? H - 96 : H - 230) - total - 16) / 2);
+    tab.style.left = x + 'px'; tab.style.top = y + 'px';
+    var hijos = tab.childNodes;
+    for (var k = 0; k < 64; k++) {
+      var f = Math.floor(k / N), co = k % N, cel1 = hijos[k * 2], pz = hijos[k * 2 + 1];
+      cel1.style.left = (co * cel) + 'px'; cel1.style.top = (f * cel) + 'px'; cel1.style.width = cel1.style.height = cel + 'px';
+      var m = Math.floor(cel * 0.1);
+      pz.style.left = (co * cel + m) + 'px'; pz.style.top = (f * cel + m) + 'px'; pz.style.width = pz.style.height = (cel - 2 * m) + 'px';
+    }
+    if (horiz) { lado.style.left = (x + total + 46) + 'px'; lado.style.top = (y + 40) + 'px'; lado.style.width = (W - x - total - 50) + 'px'; }
+    else { lado.style.left = '0px'; lado.style.width = W + 'px'; lado.style.top = (y + total + 30) + 'px'; }
+  }
+
+  function volteos(b, f, c, q) {
+    if (b[f][c]) return [];
+    var res = [];
+    for (var d = 0; d < 8; d++) {
+      var linea = [], a = f + DIRS[d][0], e = c + DIRS[d][1];
+      while (a >= 0 && a < N && e >= 0 && e < N && b[a][e] === 3 - q) { linea.push([a, e]); a += DIRS[d][0]; e += DIRS[d][1]; }
+      if (linea.length && a >= 0 && a < N && e >= 0 && e < N && b[a][e] === q) res = res.concat(linea);
+    }
+    return res;
+  }
+  function jugadas(b, q) {
+    var r = [];
+    for (var f = 0; f < N; f++) for (var c = 0; c < N; c++) { var v = volteos(b, f, c, q); if (v.length) r.push({ f: f, c: c, v: v }); }
+    return r;
+  }
+  function contar() { var n = 0, b = 0; for (var f = 0; f < N; f++) for (var c = 0; c < N; c++) { if (t[f][c] === 1) n++; else if (t[f][c] === 2) b++; } return [n, b]; }
+
+  function pintar() {
+    var ops = turno === 1 && !ocupado ? jugadas(t, 1) : [], marca = {};
+    for (var k = 0; k < ops.length; k++) marca[ops[k].f * N + ops[k].c] = 1;
+    for (var i = 0; i < 64; i++) {
+      var v = t[Math.floor(i / N)][i % N];
+      piezas[i].className = 'p' + (v === 1 ? ' n' : v === 2 ? ' b' : marca[i] ? ' ok' : '') + (i === ultima ? ' ult' : '');
+    }
+    var n = contar();
+    lado.innerHTML = '&#9899; T&uacute;: <b>' + n[0] + '</b><br>&#9898; Compu: <b>' + n[1] + '</b><br><button class="btn claro chico" id="otra">Empezar de nuevo</button>';
+    J.$('otra').onclick = function () { J.dialogo('¿Empezar de nuevo?', 'Se pierde esta partida.', [{ texto: 'Sí', accion: nueva }, { texto: 'No', claro: true }]); };
+    J.guardar(CLAVE, { t: t, turno: turno });
+  }
+
+  function poner(j, q) {
+    t[j.f][j.c] = q;
+    for (var k = 0; k < j.v.length; k++) t[j.v[k][0]][j.v[k][1]] = q;
+    ultima = j.f * N + j.c;
+    J.tono(q === 1 ? 520 : 400, 0.08, 'triangle');
+  }
+
+  function siguiente() {
+    var mias = jugadas(t, 1), suyas = jugadas(t, 2);
+    if (!mias.length && !suyas.length) { terminar(); return; }
+    if (turno === 2) {
+      if (!suyas.length) { turno = 1; J.aviso('La compu pasa'); pintar(); J.$('info').innerHTML = 'Te toca'; return; }
+      ocupado = true; pintar(); J.$('info').innerHTML = 'Piensa la compu&hellip;';
+      setTimeout(function () {
+        var mejor = -1e9, el = [];
+        for (var k = 0; k < suyas.length; k++) {
+          var s = PESO[suyas[k].f][suyas[k].c] + suyas[k].v.length + Math.random() * 6;
+          if (s > mejor) { mejor = s; el = suyas[k]; }
+        }
+        poner(el, 2); ocupado = false; turno = 1; siguiente();
+      }, 700);
+    } else {
+      if (!mias.length) { J.aviso('No tienes jugada, pasas'); turno = 2; setTimeout(siguiente, 900); return; }
+      J.$('info').innerHTML = 'Te toca: los puntitos son donde puedes poner';
+      pintar();
+    }
+  }
+  function terminar() {
+    pintar();
+    var n = contar();
+    J.borrar(CLAVE);
+    if (n[0] > n[1]) { J.fanfarria(); J.dialogo('¡Ganaste! 🎉', n[0] + ' contra ' + n[1], [{ texto: 'Otra vez', accion: nueva }]); }
+    else if (n[0] < n[1]) { J.triste(); J.dialogo('Ganó la compu', n[0] + ' contra ' + n[1], [{ texto: 'Otra vez', accion: nueva }]); }
+    else J.dialogo('Empate', n[0] + ' contra ' + n[1], [{ texto: 'Otra vez', accion: nueva }]);
+  }
+  function nueva() {
+    t = [];
+    for (var f = 0; f < N; f++) { t.push([]); for (var c = 0; c < N; c++) t[f].push(0); }
+    t[3][3] = t[4][4] = 2; t[3][4] = t[4][3] = 1;
+    turno = 1; ultima = -1; ocupado = false;
+    siguiente();
+  }
+
+  J.toque(tab, function (x, y, obj) {
+    var el = J.subir(obj, 'pos', tab);
+    if (!el || ocupado || turno !== 1) return;
+    var f = Math.floor(el.pos / N), c = el.pos % N, v = volteos(t, f, c, 1);
+    if (!v.length) { J.aviso('Ahí no se puede'); return; }
+    poner({ f: f, c: c, v: v }, 1);
+    turno = 2; siguiente();
+  });
+
+  J.iniciarBarra();
+  J.alRedimensionar(maquetar);
+  maquetar();
+  var g = J.cargar(CLAVE);
+  if (g && g.t) { t = g.t; turno = 1; siguiente(); } else nueva();
+})();
+</script>
+</body>
+</html>
