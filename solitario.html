@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="es" manifest="tiendita.appcache">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Solitario">
+<title>Solitario</title>
+<link rel="stylesheet" href="comun.css">
+<style>
+  body { background: #2f5a3a; color: #fff; }
+  #titulo, #info { color: #f4ecdd; }
+  #mesa { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
+  .hueco, .naipe { position: absolute; border-radius: 10px; }
+  .hueco { border: 3px solid rgba(255,255,255,0.25); color: rgba(255,255,255,0.35); text-align: center; }
+  .naipe { background: #fffdf7; color: #222; box-shadow: 0 2px 3px rgba(0,0,0,0.35); overflow: hidden; }
+  .naipe.rojo { color: #c0392b; }
+  .naipe .esq { position: absolute; left: 6px; top: 3px; font-weight: 700; line-height: 1; text-align: center; }
+  .naipe .cen { position: absolute; left: 0; right: 0; text-align: center; line-height: 1; }
+  .naipe.atras { background: #b5562e; border: 4px solid #fffdf7; }
+  .naipe.atras .esq, .naipe.atras .cen { display: none; }
+  .naipe.mal { -webkit-animation: tiembla 0.3s; animation: tiembla 0.3s; }
+  @-webkit-keyframes tiembla { 25% { margin-left: -6px; } 75% { margin-left: 6px; } }
+  @keyframes tiembla { 25% { margin-left: -6px; } 75% { margin-left: 6px; } }
+  #deshacer { position: absolute; right: 96px; top: 14px; }
+  #nueva { position: absolute; left: 150px; top: 14px; }
+</style>
+</head>
+<body>
+<div id="mesa"></div>
+<div id="barra">
+  <button id="volver" class="btn claro">&#8592; Inicio</button>
+  <button id="nueva" class="btn claro chico">Nueva</button>
+  <button id="deshacer" class="btn claro chico">&#8630; Deshacer</button>
+  <button id="sonido" class="btn claro"></button>
+  <div id="titulo">Solitario</div>
+  <div id="info">Toca una carta para moverla</div>
+</div>
+<div id="aviso"></div>
+<div id="capa"><div id="caja"><h2 id="ctitulo"></h2><p id="ctexto"></p><div id="cbotones"></div></div></div>
+<script src="comun.js"></script>
+<script>
+(function () {
+  'use strict';
+  var CLAVE = 'abuela-solitario-v1';
+  var PALOS = ['♠︎', '♥︎', '♦︎', '♣︎'];
+  var VALORES = ['', 'A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
+  var mesa = J.$('mesa');
+
+  var S;            // estado: {mazo, descarte, fund[4], col[7], movs}
+  var historia = [];
+  var cw = 100, ch = 140, gap = 12, margen = 16, yCols = 260;
+
+  function rojo(c) { return c.p === 1 || c.p === 2; }
+  function ultima(arr) { return arr.length ? arr[arr.length - 1] : null; }
+
+  function repartir() {
+    var baraja = [];
+    for (var p = 0; p < 4; p++) for (var v = 1; v <= 13; v++) baraja.push({ p: p, v: v, up: false });
+    J.barajar(baraja);
+    S = { mazo: [], descarte: [], fund: [[], [], [], []], col: [[], [], [], [], [], [], []], movs: 0 };
+    for (var i = 0; i < 7; i++) {
+      for (var k = 0; k <= i; k++) S.col[i].push(baraja.pop());
+      ultima(S.col[i]).up = true;
+    }
+    S.mazo = baraja;
+    historia = [];
+  }
+
+  function foto() { historia.push(JSON.stringify(S)); if (historia.length > 60) historia.shift(); }
+  function guardar() { J.guardar(CLAVE, { S: S, historia: historia.slice(-20) }); }
+
+  // ---------- reglas ----------
+  function aFundacion(c, f) {
+    var t = ultima(S.fund[f]);
+    return t ? (t.p === c.p && c.v === t.v + 1) : c.v === 1;
+  }
+  function aColumna(c, i) {
+    var t = ultima(S.col[i]);
+    return t ? (t.up && rojo(t) !== rojo(c) && c.v === t.v - 1) : c.v === 13;
+  }
+  function voltearColumnas() {
+    for (var i = 0; i < 7; i++) { var t = ultima(S.col[i]); if (t && !t.up) t.up = true; }
+  }
+
+  // intenta mover las cartas desde (origen, indice); devuelve true si movió
+  function moverDesde(origen, num, idx) {
+    var pila = origen === 'd' ? S.descarte : origen === 'f' ? S.fund[num] : S.col[num];
+    var carta = pila[idx];
+    var solo = idx === pila.length - 1;
+    var i;
+    if (solo && origen !== 'f') {
+      for (i = 0; i < 4; i++) if (aFundacion(carta, i)) { foto(); S.fund[i].push(pila.pop()); return true; }
+    }
+    var vacias = [];
+    for (i = 0; i < 7; i++) {
+      if (origen === 'c' && i === num) continue;
+      if (aColumna(carta, i)) {
+        if (S.col[i].length) { foto(); mover(pila, idx, S.col[i]); return true; }
+        vacias.push(i);
+      }
+    }
+    if (vacias.length && !(origen === 'c' && idx === 0)) { foto(); mover(pila, idx, S.col[vacias[0]]); return true; }
+    return false;
+  }
+  function mover(desde, idx, hacia) {
+    var tramo = desde.splice(idx, desde.length - idx);
+    for (var i = 0; i < tramo.length; i++) hacia.push(tramo[i]);
+  }
+
+  function tocar(el) {
+    if (!el) return;
+    var origen = el.origen, num = el.num, idx = el.idx;
+    if (origen === 'm') {
+      foto();
+      if (S.mazo.length) { var c = S.mazo.pop(); c.up = true; S.descarte.push(c); }
+      else if (S.descarte.length) {
+        while (S.descarte.length) { var d = S.descarte.pop(); d.up = false; S.mazo.push(d); }
+      } else { historia.pop(); return; }
+      J.tono(400, 0.05, 'triangle');
+      S.movs++; despues(); return;
+    }
+    if (origen === 'd' && idx !== S.descarte.length - 1) return;
+    if (origen === 'f' && idx !== S.fund[num].length - 1) return;
+    if (origen === 'c') {
+      var carta = S.col[num][idx];
+      if (!carta.up) return;
+    }
+    if (idx === undefined || idx < 0) return;
+    if (moverDesde(origen, num, idx)) {
+      J.tono(520, 0.07, 'triangle');
+      S.movs++; voltearColumnas(); despues();
+    } else {
+      el.className += ' mal';
+      setTimeout(function () { el.className = el.className.replace(' mal', ''); }, 320);
+      J.tono(180, 0.12);
+    }
+  }
+
+  function despues() {
+    dibujar(); guardar();
+    var total = 0;
+    for (var i = 0; i < 4; i++) total += S.fund[i].length;
+    if (total === 52) {
+      J.tono(660, 0.2); setTimeout(function () { J.tono(880, 0.3); }, 150);
+      setTimeout(function () {
+        J.dialogo('¡Ganaste! 🎉', 'Terminaste el solitario en ' + S.movs + ' movimientos.', [{ texto: 'Otra partida', accion: nueva }]);
+      }, 400);
+    }
+  }
+
+  // ---------- dibujo ----------
+  function maquetar() {
+    var W = window.innerWidth, H = window.innerHeight;
+    margen = 16; gap = Math.max(8, Math.floor(W * 0.012));
+    cw = Math.floor((W - margen * 2 - gap * 6) / 7);
+    cw = Math.min(cw, Math.floor((H - 100) / 5.6));
+    ch = Math.floor(cw * 1.4);
+    margen = Math.floor((W - cw * 7 - gap * 6) / 2);
+    yCols = 92 + ch + 18;
+    dibujar();
+  }
+
+  function x(i) { return margen + i * (cw + gap); }
+
+  function naipe(c, px, py, origen, num, idx) {
+    var el = document.createElement('div');
+    el.className = 'naipe' + (c.up ? (rojo(c) ? ' rojo' : '') : ' atras');
+    el.style.left = px + 'px'; el.style.top = py + 'px';
+    el.style.width = cw + 'px'; el.style.height = ch + 'px';
+    if (c.up) {
+      var fe = Math.floor(cw * 0.26);
+      el.innerHTML = '<div class="esq" style="font-size:' + fe + 'px">' + VALORES[c.v] + '<br>' + PALOS[c.p] + '</div>' +
+        '<div class="cen" style="font-size:' + Math.floor(cw * 0.5) + 'px;top:' + Math.floor(ch * 0.4) + 'px">' + PALOS[c.p] + '</div>';
+    }
+    el.origen = origen; el.num = num; el.idx = idx;
+    mesa.appendChild(el);
+    return el;
+  }
+  function hueco(px, py, txt, origen, num) {
+    var el = document.createElement('div');
+    el.className = 'hueco';
+    el.style.left = px + 'px'; el.style.top = py + 'px';
+    el.style.width = cw + 'px'; el.style.height = ch + 'px';
+    el.style.fontSize = Math.floor(cw * 0.4) + 'px'; el.style.lineHeight = ch + 'px';
+    el.innerHTML = txt;
+    el.origen = origen; el.num = num; el.idx = -1;
+    mesa.appendChild(el);
+  }
+
+  function dibujar() {
+    mesa.innerHTML = '';
+    var y0 = 92, i, k;
+    // mazo
+    if (S.mazo.length) naipe({ up: false }, x(0), y0, 'm', 0, 0);
+    else hueco(x(0), y0, '↻', 'm', 0);
+    // descarte (se ven hasta 3)
+    if (S.descarte.length) {
+      var desde = Math.max(0, S.descarte.length - 3);
+      for (k = desde; k < S.descarte.length; k++) naipe(S.descarte[k], x(1) + (k - desde) * Math.floor(cw * 0.22), y0, 'd', 0, k);
+    }
+    // fundaciones
+    for (i = 0; i < 4; i++) {
+      var t = ultima(S.fund[i]);
+      if (t) naipe(t, x(3 + i), y0, 'f', i, S.fund[i].length - 1);
+      else hueco(x(3 + i), y0, 'A', 'f', i);
+    }
+    // columnas
+    var alto = window.innerHeight - yCols - 12;
+    for (i = 0; i < 7; i++) {
+      var col = S.col[i];
+      if (!col.length) { hueco(x(i), yCols, 'K', 'c', i); continue; }
+      var abajo = 0, arriba = 0;
+      for (k = 0; k < col.length; k++) { if (col[k].up) arriba++; else abajo++; }
+      var dAbajo = Math.floor(ch * 0.12);
+      var dArriba = Math.floor(ch * 0.3);
+      var necesario = abajo * dAbajo + Math.max(0, arriba - 1) * dArriba + ch;
+      if (necesario > alto && arriba > 1) dArriba = Math.max(Math.floor(ch * 0.12), Math.floor((alto - ch - abajo * dAbajo) / (arriba - 1)));
+      var py = yCols;
+      for (k = 0; k < col.length; k++) {
+        naipe(col[k], x(i), py, 'c', i, k);
+        py += col[k].up ? dArriba : dAbajo;
+      }
+    }
+    J.$('titulo').innerHTML = 'Movimientos: ' + S.movs;
+  }
+
+  function nueva() { repartir(); dibujar(); guardar(); }
+
+  function elDe(t) { while (t && t !== mesa && t.origen === undefined) t = t.parentNode; return t && t.origen !== undefined ? t : null; }
+  mesa.addEventListener('touchstart', function (e) { e.preventDefault(); tocar(elDe(e.target)); }, false);
+  mesa.addEventListener('mousedown', function (e) { tocar(elDe(e.target)); }, false);
+
+  J.$('deshacer').onclick = function () {
+    if (!historia.length) { J.aviso('No hay nada que deshacer'); return; }
+    S = JSON.parse(historia.pop()); dibujar(); guardar();
+  };
+  J.$('nueva').onclick = function () {
+    J.dialogo('¿Empezar otra partida?', 'Se pierde la partida actual.', [
+      { texto: 'Sí, nueva', accion: nueva }, { texto: 'No', claro: true }]);
+  };
+
+  J.iniciarBarra(guardar);
+  J.alRedimensionar(maquetar);
+
+  var g = J.cargar(CLAVE);
+  if (g && g.S && g.S.col) { S = g.S; historia = g.historia || []; }
+  else repartir();
+  maquetar();
+})();
+</script>
+</body>
+</html>

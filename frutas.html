@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html lang="es" manifest="tiendita.appcache">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Frutas">
+<link rel="apple-touch-icon" href="iconos/frutas.png">
+<title>Frutas</title>
+<style>
+  * { -webkit-box-sizing: border-box; box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; overflow: hidden; }
+  body {
+    background: #f4ecdd;
+    color: #3b2f22;
+    font-family: -apple-system, "Helvetica Neue", Helvetica, Arial, sans-serif;
+    -webkit-user-select: none; user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: rgba(0,0,0,0);
+  }
+  #barra {
+    position: absolute; left: 0; right: 0; top: 0;
+    height: 92px; padding: 14px 18px 0 18px;
+  }
+  .btn {
+    display: inline-block; border: 0; border-radius: 14px;
+    background: #3d5a36; color: #fff; font-size: 22px; font-weight: 600;
+    padding: 14px 22px; font-family: inherit;
+  }
+  .btn.claro { background: #e3d5bc; color: #3b2f22; }
+  #volver { position: absolute; left: 18px; top: 16px; }
+  #sonido { position: absolute; right: 18px; top: 16px; min-width: 64px; text-align: center; }
+  #datos { text-align: center; padding-top: 4px; }
+  #nivel { font-size: 24px; font-weight: 700; }
+  #meta { font-size: 20px; margin-top: 4px; }
+  #progreso {
+    width: 46%; height: 14px; margin: 8px auto 0 auto;
+    background: #e3d5bc; border-radius: 7px; overflow: hidden;
+  }
+  #progreso div { height: 100%; width: 0; background: #d9822b; -webkit-transition: width 0.4s; transition: width 0.4s; }
+  #tablero {
+    position: absolute; background: #b9824c; border-radius: 18px;
+  }
+  .casilla { position: absolute; border-radius: 10px; }
+  .casilla.a { background: #f6e8cc; }
+  .casilla.b { background: #ecd9b4; }
+  .ficha {
+    position: absolute; left: 0; top: 0; text-align: center;
+    -webkit-transition: -webkit-transform 0.22s ease-out, opacity 0.2s;
+    transition: transform 0.22s ease-out, opacity 0.2s;
+    border-radius: 12px;
+  }
+  .ficha.sel { background: rgba(255,255,255,0.75); box-shadow: 0 0 0 4px #d9822b inset; }
+  .ficha.pista { -webkit-animation: latido 0.9s ease-in-out infinite; animation: latido 0.9s ease-in-out infinite; }
+  @-webkit-keyframes latido { 0%,100% { opacity: 1; } 50% { opacity: 0.35; } }
+  @keyframes latido { 0%,100% { opacity: 1; } 50% { opacity: 0.35; } }
+  #movs {
+    position: absolute; left: 0; right: 0; bottom: 18px; text-align: center; font-size: 22px;
+  }
+  #movs b { font-size: 30px; }
+  #aviso {
+    position: absolute; left: 0; right: 0; text-align: center;
+    font-size: 44px; font-weight: 800; color: #d9822b;
+    text-shadow: 0 2px 0 #fff;
+    opacity: 0; -webkit-transition: opacity 0.3s; transition: opacity 0.3s;
+    pointer-events: none;
+  }
+  #capa {
+    position: absolute; left: 0; top: 0; right: 0; bottom: 0;
+    background: rgba(59,47,34,0.55); display: none;
+  }
+  #caja {
+    position: absolute; left: 50%; top: 50%; width: 520px; margin-left: -260px; margin-top: -170px;
+    background: #fffaf0; border-radius: 24px; padding: 34px 30px; text-align: center;
+  }
+  #caja h2 { font-size: 36px; margin-bottom: 12px; }
+  #caja p { font-size: 24px; margin-bottom: 26px; line-height: 1.35; }
+  #caja .btn { font-size: 26px; padding: 18px 34px; }
+  @media (max-width: 560px) { #caja { width: 92%; left: 4%; margin-left: 0; } }
+</style>
+</head>
+<body>
+<div id="barra">
+  <button id="volver" class="btn claro">&#8592; Inicio</button>
+  <button id="sonido" class="btn claro">&#128264;</button>
+  <div id="datos">
+    <div id="nivel">Nivel 1</div>
+    <div id="meta">0 de 300 puntos</div>
+    <div id="progreso"><div></div></div>
+  </div>
+</div>
+<div id="tablero"></div>
+<div id="aviso"></div>
+<div id="movs">Te quedan <b id="nmovs">25</b> movimientos</div>
+<div id="capa"><div id="caja"><h2 id="ctitulo"></h2><p id="ctexto"></p><button id="cboton" class="btn"></button></div></div>
+
+<script>
+(function () {
+  'use strict';
+
+  var FRUTAS = ['🍎', '🍊', '🍋', '🍇', '🍉', '🍓'];
+  var N = 8;
+  var CLAVE = 'abuela-frutas-v1';
+
+  var tablero = document.getElementById('tablero');
+  var aviso = document.getElementById('aviso');
+  var capa = document.getElementById('capa');
+
+  var tam = 60;          // tamaño de una casilla en px
+  var grid = [];         // grid[f][c] = { t: tipo, el: elemento }
+  var ocupado = false;
+  var elegido = null;    // {f, c}
+  var nivel = 1, puntos = 0, movs = 25;
+  var sonidoOn = true;
+  var timerPista = null;
+  var pistaEls = [];
+
+  // ---------- guardado ----------
+  function guardar() {
+    try {
+      var tipos = [];
+      for (var f = 0; f < N; f++) {
+        var fila = [];
+        for (var c = 0; c < N; c++) fila.push(grid[f][c].t);
+        tipos.push(fila);
+      }
+      localStorage.setItem(CLAVE, JSON.stringify({ nivel: nivel, puntos: puntos, movs: movs, tipos: tipos, sonido: sonidoOn }));
+    } catch (e) {}
+  }
+  function cargar() {
+    try { return JSON.parse(localStorage.getItem(CLAVE)); } catch (e) { return null; }
+  }
+
+  // ---------- niveles ----------
+  function metaDe(n) { return 400 + (n - 1) * 120; }
+  function movsDe(n) { return n < 4 ? 25 : 22; }
+
+  // ---------- sonido ----------
+  var Ctx = window.AudioContext || window.webkitAudioContext;
+  var audio = null;
+  function desbloquearAudio() {
+    if (audio || !Ctx) return;
+    try {
+      audio = new Ctx();
+      var b = audio.createBuffer(1, 1, 22050);
+      var s = audio.createBufferSource();
+      s.buffer = b; s.connect(audio.destination); s.start(0);
+    } catch (e) { audio = null; }
+  }
+  function pop(cadena) {
+    if (!sonidoOn || !audio) return;
+    try {
+      var t = audio.currentTime;
+      var o = audio.createOscillator();
+      var g = audio.createGain();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(440 + cadena * 110, t);
+      o.frequency.exponentialRampToValueAtTime(880 + cadena * 110, t + 0.12);
+      g.gain.setValueAtTime(0.18, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.2);
+      o.connect(g); g.connect(audio.destination);
+      o.start(t); o.stop(t + 0.22);
+    } catch (e) {}
+  }
+
+  // ---------- dibujo ----------
+  function posicion(el, f, c) {
+    var x = c * tam, y = f * tam;
+    el.style.webkitTransform = 'translate3d(' + x + 'px,' + y + 'px,0)';
+    el.style.transform = 'translate3d(' + x + 'px,' + y + 'px,0)';
+  }
+  function crearFicha(t) {
+    var el = document.createElement('div');
+    el.className = 'ficha';
+    el.innerHTML = FRUTAS[t];
+    medirFicha(el);
+    tablero.appendChild(el);
+    return el;
+  }
+  function medirFicha(el) {
+    el.style.width = tam + 'px';
+    el.style.height = tam + 'px';
+    el.style.lineHeight = tam + 'px';
+    el.style.fontSize = Math.floor(tam * 0.68) + 'px';
+  }
+
+  function maquetar() {
+    var w = window.innerWidth, h = window.innerHeight;
+    var libreAlto = h - 92 - 70;
+    var lado = Math.min(w - 36, libreAlto - 10);
+    tam = Math.floor((lado - 16) / N);
+    var total = tam * N + 16;
+    tablero.style.width = total + 'px';
+    tablero.style.height = total + 'px';
+    tablero.style.left = Math.floor((w - total) / 2) + 'px';
+    var top = 92 + Math.floor((libreAlto - total) / 2);
+    tablero.style.top = top + 'px';
+    tablero.style.padding = '8px';
+    aviso.style.top = (top + total / 2 - 30) + 'px';
+
+    var casillas = tablero.querySelectorAll('.casilla');
+    for (var i = 0; i < casillas.length; i++) tablero.removeChild(casillas[i]);
+    var frag = document.createDocumentFragment();
+    for (var f = 0; f < N; f++) {
+      for (var c = 0; c < N; c++) {
+        var d = document.createElement('div');
+        d.className = 'casilla ' + ((f + c) % 2 ? 'b' : 'a');
+        d.style.width = (tam - 4) + 'px';
+        d.style.height = (tam - 4) + 'px';
+        d.style.left = (8 + c * tam + 2) + 'px';
+        d.style.top = (8 + f * tam + 2) + 'px';
+        frag.appendChild(d);
+      }
+    }
+    tablero.insertBefore(frag, tablero.firstChild);
+
+    for (f = 0; f < grid.length; f++) {
+      for (c = 0; c < N; c++) {
+        var celda = grid[f][c];
+        if (celda && celda.el) {
+          celda.el.style.webkitTransition = 'none';
+          celda.el.style.transition = 'none';
+          medirFicha(celda.el);
+          celda.el.style.marginLeft = '8px';
+          celda.el.style.marginTop = '8px';
+          posicion(celda.el, f, c);
+          celda.el.offsetWidth;
+          celda.el.style.webkitTransition = '';
+          celda.el.style.transition = '';
+        }
+      }
+    }
+  }
+
+  // ---------- lógica ----------
+  function azar() { return Math.floor(Math.random() * FRUTAS.length); }
+
+  function tiposVacios() {
+    var t = [];
+    for (var f = 0; f < N; f++) { t.push([]); for (var c = 0; c < N; c++) t[f].push(-1); }
+    return t;
+  }
+
+  function hayLineaEn(t, f, c) {
+    var v = t[f][c];
+    if (v < 0) return false;
+    var n = 1, i;
+    for (i = c - 1; i >= 0 && t[f][i] === v; i--) n++;
+    for (i = c + 1; i < N && t[f][i] === v; i++) n++;
+    if (n >= 3) return true;
+    n = 1;
+    for (i = f - 1; i >= 0 && t[i][c] === v; i--) n++;
+    for (i = f + 1; i < N && t[i][c] === v; i++) n++;
+    return n >= 3;
+  }
+
+  function tiposActuales() {
+    var t = [];
+    for (var f = 0; f < N; f++) { t.push([]); for (var c = 0; c < N; c++) t[f].push(grid[f][c] ? grid[f][c].t : -1); }
+    return t;
+  }
+
+  function buscarJugada(t) {
+    for (var f = 0; f < N; f++) {
+      for (var c = 0; c < N; c++) {
+        var dirs = [[0, 1], [1, 0]];
+        for (var k = 0; k < 2; k++) {
+          var f2 = f + dirs[k][0], c2 = c + dirs[k][1];
+          if (f2 >= N || c2 >= N) continue;
+          var a = t[f][c]; t[f][c] = t[f2][c2]; t[f2][c2] = a;
+          var ok = hayLineaEn(t, f, c) || hayLineaEn(t, f2, c2);
+          a = t[f][c]; t[f][c] = t[f2][c2]; t[f2][c2] = a;
+          if (ok) return [[f, c], [f2, c2]];
+        }
+      }
+    }
+    return null;
+  }
+
+  function tableroNuevo() {
+    var t;
+    do {
+      t = tiposVacios();
+      for (var f = 0; f < N; f++) {
+        for (var c = 0; c < N; c++) {
+          do { t[f][c] = azar(); } while (hayLineaEn(t, f, c));
+        }
+      }
+    } while (!buscarJugada(t));
+    return t;
+  }
+
+  function ponerTablero(t) {
+    var fichas = tablero.querySelectorAll('.ficha');
+    for (var i = 0; i < fichas.length; i++) tablero.removeChild(fichas[i]);
+    grid = [];
+    for (var f = 0; f < N; f++) {
+      grid.push([]);
+      for (var c = 0; c < N; c++) {
+        var el = crearFicha(t[f][c]);
+        el.style.marginLeft = '8px';
+        el.style.marginTop = '8px';
+        posicion(el, f, c);
+        grid[f].push({ t: t[f][c], el: el });
+      }
+    }
+  }
+
+  function buscarLineas() {
+    var marca = tiposVacios();
+    var hay = false, f, c, i, n, v;
+    for (f = 0; f < N; f++) {
+      c = 0;
+      while (c < N) {
+        v = grid[f][c].t; n = 1;
+        while (c + n < N && grid[f][c + n].t === v) n++;
+        if (n >= 3) { for (i = 0; i < n; i++) marca[f][c + i] = 1; hay = true; }
+        c += n;
+      }
+    }
+    for (c = 0; c < N; c++) {
+      f = 0;
+      while (f < N) {
+        v = grid[f][c].t; n = 1;
+        while (f + n < N && grid[f + n][c].t === v) n++;
+        if (n >= 3) { for (i = 0; i < n; i++) marca[f + i][c] = 1; hay = true; }
+        f += n;
+      }
+    }
+    return hay ? marca : null;
+  }
+
+  var FRASES = ['', '', '¡Bien!', '¡Muy bien!', '¡Excelente!', '¡Increíble!'];
+  function mostrarAviso(txt) {
+    aviso.innerHTML = txt;
+    aviso.style.opacity = '1';
+    setTimeout(function () { aviso.style.opacity = '0'; }, 900);
+  }
+
+  function resolver(cadena) {
+    var marca = buscarLineas();
+    if (!marca) {
+      ocupado = false;
+      guardar();
+      if (revisarFin()) return;
+      if (!buscarJugada(tiposActuales())) revolver();
+      else programarPista();
+      return;
+    }
+    var cuenta = 0, f, c;
+    for (f = 0; f < N; f++) {
+      for (c = 0; c < N; c++) {
+        if (marca[f][c]) {
+          cuenta++;
+          var el = grid[f][c].el;
+          el.style.opacity = '0';
+          var x = c * tam, y = f * tam;
+          el.style.webkitTransform = 'translate3d(' + x + 'px,' + y + 'px,0) scale(0.3)';
+          el.style.transform = 'translate3d(' + x + 'px,' + y + 'px,0) scale(0.3)';
+          grid[f][c] = null;
+          (function (e) { setTimeout(function () { if (e.parentNode) e.parentNode.removeChild(e); }, 260); })(el);
+        }
+      }
+    }
+    pop(cadena);
+    puntos += cuenta * (10 + (cadena - 1) * 5);
+    if (cuenta >= 5 || cadena >= 2) mostrarAviso(FRASES[Math.min(cadena + (cuenta >= 5 ? 2 : 1), 5)]);
+    pintarDatos();
+
+    setTimeout(function () {
+      // caer
+      for (c = 0; c < N; c++) {
+        var abajo = N - 1;
+        for (f = N - 1; f >= 0; f--) {
+          if (grid[f][c]) {
+            if (f !== abajo) { grid[abajo][c] = grid[f][c]; grid[f][c] = null; posicion(grid[abajo][c].el, abajo, c); }
+            abajo--;
+          }
+        }
+        var nuevos = abajo + 1;
+        for (f = abajo; f >= 0; f--) {
+          var t = azar();
+          var el2 = crearFicha(t);
+          el2.style.marginLeft = '8px';
+          el2.style.marginTop = '8px';
+          el2.style.webkitTransition = 'none';
+          el2.style.transition = 'none';
+          posicion(el2, f - nuevos, c);
+          el2.nueva = true;
+          grid[f][c] = { t: t, el: el2 };
+        }
+      }
+      tablero.offsetWidth;
+      for (c = 0; c < N; c++) {
+        for (f = 0; f < N; f++) {
+          var e3 = grid[f][c].el;
+          if (e3.nueva) {
+            e3.nueva = false;
+            e3.style.webkitTransition = '';
+            e3.style.transition = '';
+            posicion(e3, f, c);
+          }
+        }
+      }
+      setTimeout(function () { resolver(cadena + 1); }, 300);
+    }, 240);
+  }
+
+  function intercambiar(a, b) {
+    ocupado = true;
+    quitarPista();
+    var A = grid[a.f][a.c], B = grid[b.f][b.c];
+    grid[a.f][a.c] = B; grid[b.f][b.c] = A;
+    posicion(A.el, b.f, b.c); posicion(B.el, a.f, a.c);
+    setTimeout(function () {
+      if (buscarLineas()) {
+        movs--;
+        pintarDatos();
+        resolver(1);
+      } else {
+        grid[a.f][a.c] = A; grid[b.f][b.c] = B;
+        posicion(A.el, a.f, a.c); posicion(B.el, b.f, b.c);
+        setTimeout(function () { ocupado = false; programarPista(); }, 240);
+      }
+    }, 240);
+  }
+
+  function revolver() {
+    ocupado = true;
+    mostrarAviso('Revolviendo&hellip;');
+    setTimeout(function () { ponerTablero(tableroNuevo()); ocupado = false; guardar(); programarPista(); }, 700);
+  }
+
+  // ---------- pistas ----------
+  function quitarPista() {
+    if (timerPista) { clearTimeout(timerPista); timerPista = null; }
+    for (var i = 0; i < pistaEls.length; i++) pistaEls[i].className = pistaEls[i].className.replace(' pista', '');
+    pistaEls = [];
+  }
+  function programarPista() {
+    quitarPista();
+    timerPista = setTimeout(function () {
+      if (ocupado) return;
+      var j = buscarJugada(tiposActuales());
+      if (!j) return;
+      for (var i = 0; i < 2; i++) {
+        var el = grid[j[i][0]][j[i][1]].el;
+        el.className += ' pista';
+        pistaEls.push(el);
+      }
+    }, 9000);
+  }
+
+  // ---------- datos y fin ----------
+  function pintarDatos() {
+    var meta = metaDe(nivel);
+    document.getElementById('nivel').innerHTML = 'Nivel ' + nivel;
+    document.getElementById('meta').innerHTML = Math.min(puntos, meta) + ' de ' + meta + ' puntos';
+    document.getElementById('progreso').firstChild.style.width = Math.min(100, Math.round(puntos * 100 / meta)) + '%';
+    document.getElementById('nmovs').innerHTML = movs;
+  }
+
+  function dialogo(titulo, texto, boton, accion) {
+    document.getElementById('ctitulo').innerHTML = titulo;
+    document.getElementById('ctexto').innerHTML = texto;
+    var b = document.getElementById('cboton');
+    b.innerHTML = boton;
+    b.onclick = function () { capa.style.display = 'none'; accion(); };
+    capa.style.display = 'block';
+  }
+
+  function revisarFin() {
+    if (puntos >= metaDe(nivel)) {
+      ocupado = true;
+      dialogo('¡Ganaste! 🎉', 'Completaste el nivel ' + nivel + '.', 'Siguiente nivel', function () {
+        nivel++; empezarNivel();
+      });
+      return true;
+    }
+    if (movs <= 0) {
+      ocupado = true;
+      var falta = metaDe(nivel) - puntos;
+      dialogo('¡Casi!', 'Te faltaron ' + falta + ' puntos.<br>No pasa nada, inténtalo otra vez.', 'Jugar otra vez', function () {
+        empezarNivel();
+      });
+      return true;
+    }
+    return false;
+  }
+
+  function empezarNivel() {
+    puntos = 0;
+    movs = movsDe(nivel);
+    ponerTablero(tableroNuevo());
+    pintarDatos();
+    ocupado = false;
+    guardar();
+    programarPista();
+  }
+
+  // ---------- toques ----------
+  var toque = null;
+  function celdaDesde(x, y) {
+    var r = tablero.getBoundingClientRect();
+    var c = Math.floor((x - r.left - 8) / tam);
+    var f = Math.floor((y - r.top - 8) / tam);
+    if (f < 0 || c < 0 || f >= N || c >= N) return null;
+    return { f: f, c: c };
+  }
+  function marcar(p, si) {
+    if (!p || !grid[p.f][p.c]) return;
+    var el = grid[p.f][p.c].el;
+    el.className = si ? 'ficha sel' : 'ficha';
+  }
+  function vecinos(a, b) { return Math.abs(a.f - b.f) + Math.abs(a.c - b.c) === 1; }
+
+  function inicio(x, y) {
+    desbloquearAudio();
+    if (ocupado) return;
+    var p = celdaDesde(x, y);
+    if (!p) return;
+    toque = { x: x, y: y, p: p, movido: false };
+  }
+  function mover(x, y) {
+    if (!toque || toque.movido || ocupado) return;
+    var dx = x - toque.x, dy = y - toque.y;
+    var lim = tam * 0.35;
+    if (Math.abs(dx) < lim && Math.abs(dy) < lim) return;
+    toque.movido = true;
+    var b = { f: toque.p.f, c: toque.p.c };
+    if (Math.abs(dx) > Math.abs(dy)) b.c += dx > 0 ? 1 : -1; else b.f += dy > 0 ? 1 : -1;
+    if (b.f < 0 || b.c < 0 || b.f >= N || b.c >= N) return;
+    if (elegido) { marcar(elegido, false); elegido = null; }
+    intercambiar(toque.p, b);
+  }
+  function fin() {
+    if (!toque) return;
+    var t = toque; toque = null;
+    if (t.movido || ocupado) return;
+    var p = t.p;
+    if (!elegido) { elegido = p; marcar(p, true); return; }
+    if (elegido.f === p.f && elegido.c === p.c) { marcar(p, false); elegido = null; return; }
+    if (vecinos(elegido, p)) {
+      var a = elegido; marcar(a, false); elegido = null;
+      intercambiar(a, p);
+    } else {
+      marcar(elegido, false); elegido = p; marcar(p, true);
+    }
+  }
+
+  tablero.addEventListener('touchstart', function (e) { e.preventDefault(); var t = e.touches[0]; inicio(t.clientX, t.clientY); }, false);
+  tablero.addEventListener('touchmove', function (e) { e.preventDefault(); var t = e.touches[0]; mover(t.clientX, t.clientY); }, false);
+  tablero.addEventListener('touchend', function (e) { e.preventDefault(); fin(); }, false);
+  tablero.addEventListener('mousedown', function (e) { inicio(e.clientX, e.clientY); }, false);
+  window.addEventListener('mousemove', function (e) { if (toque) mover(e.clientX, e.clientY); }, false);
+  window.addEventListener('mouseup', function () { fin(); }, false);
+  document.addEventListener('touchmove', function (e) { e.preventDefault(); }, false);
+
+  document.getElementById('volver').onclick = function () { guardar(); window.location.href = 'index.html'; };
+  var bs = document.getElementById('sonido');
+  function pintarSonido() { bs.innerHTML = sonidoOn ? '🔊' : '🔇'; }
+  bs.onclick = function () { desbloquearAudio(); sonidoOn = !sonidoOn; pintarSonido(); guardar(); };
+
+  var giroTimer = null;
+  window.addEventListener('resize', function () {
+    clearTimeout(giroTimer);
+    giroTimer = setTimeout(maquetar, 150);
+  }, false);
+
+  // ---------- arranque ----------
+  maquetar();
+  var g = cargar();
+  if (g && g.tipos && g.tipos.length === N) {
+    nivel = g.nivel || 1; puntos = g.puntos || 0; movs = g.movs || movsDe(nivel);
+    sonidoOn = g.sonido !== false;
+    ponerTablero(g.tipos);
+    pintarDatos();
+    if (!revisarFin()) programarPista();
+  } else {
+    empezarNivel();
+  }
+  pintarSonido();
+})();
+</script>
+</body>
+</html>

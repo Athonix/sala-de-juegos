@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="es" manifest="tiendita.appcache">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Bloques">
+<title>Bloques</title>
+<link rel="stylesheet" href="comun.css">
+<style>
+  #tablero { position: absolute; background: #b9824c; border-radius: 16px; }
+  .cas { position: absolute; border-radius: 6px; background: #f6e8cc; }
+  .cas.prev { background: #cfe3c4; }
+  .blq { position: absolute; border-radius: 6px; box-shadow: inset 0 -4px 0 rgba(0,0,0,0.18); }
+  .blq.sale { -webkit-transition: opacity 0.25s, -webkit-transform 0.25s; transition: opacity 0.25s, transform 0.25s; opacity: 0; -webkit-transform: scale(0.2); transform: scale(0.2); }
+  #bandeja { position: absolute; }
+  .hueco { position: absolute; }
+  .pieza { position: absolute; }
+  .pieza.usada { display: none; }
+  .pieza.nocabe { opacity: 0.35; }
+  #arrastre { position: absolute; left: 0; top: 0; z-index: 30; pointer-events: none; display: none; }
+</style>
+</head>
+<body>
+<div id="barra">
+  <button id="volver" class="btn claro">&#8592; Inicio</button>
+  <button id="sonido" class="btn claro"></button>
+  <div id="titulo">0 puntos</div>
+  <div id="info">R&eacute;cord: 0</div>
+</div>
+<div id="tablero"></div>
+<div id="bandeja"></div>
+<div id="arrastre"></div>
+<div id="aviso"></div>
+<div id="capa"><div id="caja"><h2 id="ctitulo"></h2><p id="ctexto"></p><div id="cbotones"></div></div></div>
+<script src="comun.js"></script>
+<script>
+(function () {
+  'use strict';
+  var N = 10;
+  var CLAVE = 'abuela-bloques-v1';
+  var COLORES = ['#e07a5f', '#3d85c6', '#81b29a', '#f2cc8f', '#9c6ade', '#e6a23c', '#5aa9a3', '#d36b8a'];
+  var FORMAS = [
+    [[0,0]],
+    [[0,0],[0,1]], [[0,0],[1,0]],
+    [[0,0],[0,1],[0,2]], [[0,0],[1,0],[2,0]],
+    [[0,0],[0,1],[0,2],[0,3]], [[0,0],[1,0],[2,0],[3,0]],
+    [[0,0],[0,1],[0,2],[0,3],[0,4]], [[0,0],[1,0],[2,0],[3,0],[4,0]],
+    [[0,0],[0,1],[1,0],[1,1]],
+    [[0,0],[0,1],[0,2],[1,0],[1,1],[1,2],[2,0],[2,1],[2,2]],
+    [[0,0],[1,0],[1,1]], [[0,1],[1,0],[1,1]], [[0,0],[0,1],[1,0]], [[0,0],[0,1],[1,1]],
+    [[0,0],[1,0],[2,0],[2,1],[2,2]], [[0,2],[1,2],[2,0],[2,1],[2,2]],
+    [[0,0],[0,1],[0,2],[1,0],[2,0]], [[0,0],[0,1],[0,2],[1,2],[2,2]]
+  ];
+
+  var tablero = J.$('tablero'), bandeja = J.$('bandeja'), arrastre = J.$('arrastre');
+  var celdas = [];     // celdas[f][c] = color o null
+  var blqEls = [];     // elementos de bloque en el tablero
+  var piezas = [];     // [{forma, color, usada}]
+  var puntos = 0, record = 0;
+  var tam = 50, bt = 30, tabX = 0, tabY = 0, PAD = 6;
+  var arr = null;      // arrastre activo
+
+  function vacio() {
+    var g = [];
+    for (var f = 0; f < N; f++) { g.push([]); for (var c = 0; c < N; c++) g[f].push(null); }
+    return g;
+  }
+  function nuevaPieza() {
+    var i = Math.floor(Math.random() * FORMAS.length);
+    return { forma: i, color: COLORES[Math.floor(Math.random() * COLORES.length)], usada: false };
+  }
+  function medida(forma) {
+    var mf = 0, mc = 0;
+    for (var i = 0; i < forma.length; i++) { mf = Math.max(mf, forma[i][0]); mc = Math.max(mc, forma[i][1]); }
+    return { f: mf + 1, c: mc + 1 };
+  }
+  function cabe(forma, f, c) {
+    for (var i = 0; i < forma.length; i++) {
+      var ff = f + forma[i][0], cc = c + forma[i][1];
+      if (ff < 0 || cc < 0 || ff >= N || cc >= N || celdas[ff][cc]) return false;
+    }
+    return true;
+  }
+  function cabeEnAlgunLado(forma) {
+    for (var f = 0; f < N; f++) for (var c = 0; c < N; c++) if (cabe(forma, f, c)) return true;
+    return false;
+  }
+
+  function guardar() {
+    J.guardar(CLAVE, { celdas: celdas, piezas: piezas, puntos: puntos, record: record });
+  }
+
+  // ---------- dibujo ----------
+  function maquetar() {
+    var w = window.innerWidth, h = window.innerHeight - 80;
+    var horizontal = w > h;
+    var lado;
+    if (horizontal) {
+      lado = Math.min(h - 30, w * 0.62);
+    } else {
+      lado = Math.min(w - 30, h * 0.66);
+    }
+    tam = Math.floor((lado - PAD * 2) / N);
+    var total = tam * N + PAD * 2;
+    bt = Math.floor(tam * 0.6);
+    if (horizontal) {
+      var anchoBandeja = bt * 5 + 20;
+      var sep = Math.max(20, Math.floor((w - total - anchoBandeja) / 3));
+      tabX = sep; tabY = 80 + Math.floor((h - total) / 2);
+      bandeja.style.left = (tabX + total + sep) + 'px';
+      bandeja.style.top = (80 + 10) + 'px';
+      bandeja.style.width = anchoBandeja + 'px';
+      bandeja.style.height = (h - 20) + 'px';
+      bandeja.vertical = true;
+    } else {
+      tabX = Math.floor((w - total) / 2); tabY = 90;
+      bandeja.style.left = '10px';
+      bandeja.style.top = (tabY + total + 16) + 'px';
+      bandeja.style.width = (w - 20) + 'px';
+      bandeja.style.height = (h + 80 - tabY - total - 26) + 'px';
+      bandeja.vertical = false;
+    }
+    tablero.style.left = tabX + 'px'; tablero.style.top = tabY + 'px';
+    tablero.style.width = total + 'px'; tablero.style.height = total + 'px';
+    tablero.innerHTML = '';
+    var frag = document.createDocumentFragment();
+    for (var f = 0; f < N; f++) {
+      for (var c = 0; c < N; c++) {
+        var d = document.createElement('div');
+        d.className = 'cas';
+        d.style.left = (PAD + c * tam + 2) + 'px'; d.style.top = (PAD + f * tam + 2) + 'px';
+        d.style.width = (tam - 4) + 'px'; d.style.height = (tam - 4) + 'px';
+        frag.appendChild(d);
+      }
+    }
+    tablero.appendChild(frag);
+    pintarTablero();
+    pintarBandeja();
+  }
+
+  function casilla(f, c) { return tablero.childNodes[f * N + c]; }
+
+  function pintarTablero() {
+    for (var i = 0; i < blqEls.length; i++) if (blqEls[i].parentNode) blqEls[i].parentNode.removeChild(blqEls[i]);
+    blqEls = [];
+    for (var f = 0; f < N; f++) {
+      for (var c = 0; c < N; c++) {
+        if (celdas[f][c]) blqEls.push(bloque(tablero, PAD + c * tam + 2, PAD + f * tam + 2, tam - 4, celdas[f][c]));
+      }
+    }
+  }
+  function bloque(padre, x, y, t, color) {
+    var b = document.createElement('div');
+    b.className = 'blq';
+    b.style.left = x + 'px'; b.style.top = y + 'px';
+    b.style.width = t + 'px'; b.style.height = t + 'px';
+    b.style.background = color;
+    padre.appendChild(b);
+    return b;
+  }
+  function dibujarPieza(padre, p, t) {
+    var forma = FORMAS[p.forma];
+    for (var i = 0; i < forma.length; i++) bloque(padre, forma[i][1] * t, forma[i][0] * t, t - 3, p.color);
+  }
+
+  function pintarBandeja() {
+    bandeja.innerHTML = '';
+    var W = parseInt(bandeja.style.width, 10), H = parseInt(bandeja.style.height, 10);
+    for (var i = 0; i < 3; i++) {
+      var p = piezas[i];
+      var hueco = document.createElement('div');
+      hueco.className = 'hueco';
+      var hw, hh, hx, hy;
+      if (bandeja.vertical) { hw = W; hh = Math.floor(H / 3); hx = 0; hy = i * hh; }
+      else { hw = Math.floor(W / 3); hh = H; hx = i * hw; hy = 0; }
+      hueco.style.left = hx + 'px'; hueco.style.top = hy + 'px';
+      hueco.style.width = hw + 'px'; hueco.style.height = hh + 'px';
+      hueco.indice = i;
+      bandeja.appendChild(hueco);
+      if (!p || p.usada) continue;
+      var m = medida(FORMAS[p.forma]);
+      var pz = document.createElement('div');
+      pz.className = 'pieza' + (cabeEnAlgunLado(FORMAS[p.forma]) ? '' : ' nocabe');
+      pz.style.left = Math.floor((hw - m.c * bt) / 2) + 'px';
+      pz.style.top = Math.floor((hh - m.f * bt) / 2) + 'px';
+      dibujarPieza(pz, p, bt);
+      hueco.appendChild(pz);
+    }
+  }
+
+  // ---------- jugada ----------
+  function quitarPrevia() {
+    var ps = tablero.querySelectorAll('.cas.prev');
+    for (var i = 0; i < ps.length; i++) ps[i].className = 'cas';
+  }
+  function destino(x, y) {
+    // x,y = esquina superior izquierda de la pieza arrastrada, en pantalla
+    var c = Math.round((x - tabX - PAD) / tam);
+    var f = Math.round((y - tabY - PAD) / tam);
+    return { f: f, c: c };
+  }
+
+  function colocar(i, f, c) {
+    var p = piezas[i], forma = FORMAS[p.forma];
+    for (var k = 0; k < forma.length; k++) celdas[f + forma[k][0]][c + forma[k][1]] = p.color;
+    p.usada = true;
+    puntos += forma.length;
+    J.tono(330, 0.08, 'triangle');
+
+    // líneas completas
+    var filas = [], cols = [], ff, cc, llena;
+    for (ff = 0; ff < N; ff++) { llena = true; for (cc = 0; cc < N; cc++) if (!celdas[ff][cc]) { llena = false; break; } if (llena) filas.push(ff); }
+    for (cc = 0; cc < N; cc++) { llena = true; for (ff = 0; ff < N; ff++) if (!celdas[ff][cc]) { llena = false; break; } if (llena) cols.push(cc); }
+    pintarTablero();
+    var lineas = filas.length + cols.length;
+    if (lineas) {
+      var quitar = {};
+      for (k = 0; k < filas.length; k++) for (cc = 0; cc < N; cc++) quitar[filas[k] * N + cc] = 1;
+      for (k = 0; k < cols.length; k++) for (ff = 0; ff < N; ff++) quitar[ff * N + cols[k]] = 1;
+      for (var key in quitar) {
+        if (quitar.hasOwnProperty(key)) {
+          var n = parseInt(key, 10);
+          celdas[Math.floor(n / N)][n % N] = null;
+        }
+      }
+      var bl = tablero.querySelectorAll('.blq');
+      for (k = 0; k < bl.length; k++) {
+        var bx = Math.floor((parseInt(bl[k].style.left, 10) - PAD) / tam), by = Math.floor((parseInt(bl[k].style.top, 10) - PAD) / tam);
+        if (quitar[by * N + bx]) bl[k].className = 'blq sale';
+      }
+      puntos += lineas * 10 * lineas;
+      J.tono(660, 0.25); setTimeout(function () { J.tono(880, 0.25); }, 120);
+      J.aviso(lineas >= 3 ? '¡Increíble!' : lineas === 2 ? '¡Excelente!' : '¡Muy bien!');
+      setTimeout(pintarTablero, 280);
+    }
+    if (puntos > record) record = puntos;
+    if (piezas[0].usada && piezas[1].usada && piezas[2].usada) piezas = [nuevaPieza(), nuevaPieza(), nuevaPieza()];
+    pintarBandeja();
+    pintarDatos();
+    guardar();
+    setTimeout(revisarFin, lineas ? 320 : 50);
+  }
+
+  function revisarFin() {
+    for (var i = 0; i < 3; i++) if (!piezas[i].usada && cabeEnAlgunLado(FORMAS[piezas[i].forma])) return;
+    J.tono(220, 0.4);
+    J.dialogo('Ya no caben piezas', 'Hiciste <b>' + puntos + '</b> puntos.' + (puntos >= record && puntos > 0 ? '<br>¡Es tu nuevo récord!' : '<br>Tu récord es ' + record + '.'),
+      [{ texto: 'Jugar otra vez', accion: nuevaPartida }]);
+  }
+
+  function nuevaPartida() {
+    celdas = vacio();
+    piezas = [nuevaPieza(), nuevaPieza(), nuevaPieza()];
+    puntos = 0;
+    pintarTablero(); pintarBandeja(); pintarDatos(); guardar();
+  }
+
+  function pintarDatos() {
+    J.$('titulo').innerHTML = puntos + ' puntos';
+    J.$('info').innerHTML = 'Récord: ' + record;
+  }
+
+  // ---------- arrastrar ----------
+  var ALZAR = 90; // la pieza va por encima del dedo para que se vea
+  function empezar(x, y, objetivo) {
+    var el = objetivo;
+    while (el && el !== bandeja && !(el.className && String(el.className).indexOf('hueco') >= 0)) el = el.parentNode;
+    if (!el || el === bandeja) return;
+    var i = el.indice;
+    var p = piezas[i];
+    if (!p || p.usada) return;
+    var m = medida(FORMAS[p.forma]);
+    arrastre.innerHTML = '';
+    dibujarPieza(arrastre, p, tam);
+    arrastre.style.display = 'block';
+    var pz = el.querySelector('.pieza');
+    if (pz) pz.style.visibility = 'hidden';
+    arr = { i: i, ancho: m.c * tam, alto: m.f * tam, pz: pz };
+    seguir(x, y);
+  }
+  function seguir(x, y) {
+    if (!arr) return;
+    var px = x - arr.ancho / 2, py = y - arr.alto - ALZAR + tam;
+    arr.px = px; arr.py = py;
+    J.mover(arrastre, px, py);
+    quitarPrevia();
+    var d = destino(px, py);
+    if (cabe(FORMAS[piezas[arr.i].forma], d.f, d.c)) {
+      var forma = FORMAS[piezas[arr.i].forma];
+      for (var k = 0; k < forma.length; k++) casilla(d.f + forma[k][0], d.c + forma[k][1]).className = 'cas prev';
+    }
+  }
+  function soltar() {
+    if (!arr) return;
+    var a = arr; arr = null;
+    arrastre.style.display = 'none';
+    quitarPrevia();
+    var d = destino(a.px, a.py);
+    if (cabe(FORMAS[piezas[a.i].forma], d.f, d.c)) colocar(a.i, d.f, d.c);
+    else if (a.pz) a.pz.style.visibility = '';
+  }
+
+  bandeja.addEventListener('touchstart', function (e) { e.preventDefault(); var t = e.touches[0]; empezar(t.clientX, t.clientY, e.target); }, false);
+  document.addEventListener('touchmove', function (e) { if (arr) { var t = e.touches[0]; seguir(t.clientX, t.clientY); } }, false);
+  document.addEventListener('touchend', function () { soltar(); }, false);
+  bandeja.addEventListener('mousedown', function (e) { empezar(e.clientX, e.clientY, e.target); }, false);
+  window.addEventListener('mousemove', function (e) { if (arr) seguir(e.clientX, e.clientY); }, false);
+  window.addEventListener('mouseup', function () { soltar(); }, false);
+
+  J.iniciarBarra(guardar);
+  J.alRedimensionar(maquetar);
+
+  var g = J.cargar(CLAVE);
+  if (g && g.celdas && g.piezas) {
+    celdas = g.celdas; piezas = g.piezas; puntos = g.puntos || 0; record = g.record || 0;
+  } else {
+    celdas = vacio(); piezas = [nuevaPieza(), nuevaPieza(), nuevaPieza()];
+  }
+  maquetar();
+  pintarDatos();
+  setTimeout(revisarFin, 300);
+})();
+</script>
+</body>
+</html>

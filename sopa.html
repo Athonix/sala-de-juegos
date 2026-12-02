@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="es" manifest="tiendita.appcache">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Sopa de letras">
+<title>Sopa de letras</title>
+<link rel="stylesheet" href="comun.css">
+<style>
+  #rejilla { position: absolute; background: #fffaf0; border-radius: 16px; border: 3px solid #e3d5bc; }
+  .let { position: absolute; text-align: center; font-weight: 700; color: #3b2f22; border-radius: 50%; }
+  .let.marca { background: #f2c48d; }
+  .let.inicio { background: #d9822b; color: #fff; }
+  #lista { position: absolute; }
+  .pal { font-size: 26px; font-weight: 600; padding: 6px 4px; color: #3b2f22; }
+  .pal.lista { color: #b0a08a; text-decoration: line-through; }
+  #tema { font-size: 22px; color: #7a6650; margin-bottom: 8px; }
+  #nueva { position: absolute; right: 96px; top: 14px; }
+</style>
+</head>
+<body>
+<div id="barra">
+  <button id="volver" class="btn claro">&#8592; Inicio</button>
+  <button id="nueva" class="btn claro chico">Otra sopa</button>
+  <button id="sonido" class="btn claro"></button>
+  <div id="titulo">Sopa de letras</div>
+  <div id="info">Toca la primera y la &uacute;ltima letra</div>
+</div>
+<div id="rejilla"></div>
+<div id="lista"></div>
+<div id="aviso"></div>
+<div id="capa"><div id="caja"><h2 id="ctitulo"></h2><p id="ctexto"></p><div id="cbotones"></div></div></div>
+<script src="comun.js"></script>
+<script>
+(function () {
+  'use strict';
+  var CLAVE = 'abuela-sopa-v1';
+  var TEMAS = {
+    'Frutas': ['MANZANA', 'PERA', 'UVA', 'MANGO', 'FRESA', 'PAPAYA', 'SANDIA', 'MELON', 'KIWI', 'LIMON', 'NARANJA', 'PLATANO', 'GUAYABA', 'CEREZA', 'PIÑA', 'DURAZNO', 'CIRUELA', 'TORONJA'],
+    'Flores': ['ROSA', 'LIRIO', 'MARGARITA', 'GIRASOL', 'TULIPAN', 'ORQUIDEA', 'CLAVEL', 'DALIA', 'NARDO', 'AZUCENA', 'GARDENIA', 'VIOLETA', 'JAZMIN', 'AMAPOLA'],
+    'Animales': ['PERRO', 'GATO', 'CABALLO', 'VACA', 'BURRO', 'CONEJO', 'PATO', 'GALLINA', 'LEON', 'TIGRE', 'OSO', 'LORO', 'BORREGO', 'TORTUGA', 'ARDILLA', 'PALOMA'],
+    'En la cocina': ['OLLA', 'CUCHARA', 'SARTEN', 'PLATO', 'VASO', 'TAZA', 'MOLCAJETE', 'COMAL', 'TORTILLA', 'CAZUELA', 'TENEDOR', 'CUCHILLO', 'JARRA', 'MANTEL'],
+    'La familia': ['ABUELA', 'ABUELO', 'MAMA', 'PAPA', 'HIJO', 'HIJA', 'NIETO', 'NIETA', 'PRIMO', 'PRIMA', 'TIA', 'TIO', 'SOBRINO', 'BISNIETO', 'HERMANO'],
+    'Colores': ['ROJO', 'AZUL', 'VERDE', 'AMARILLO', 'NARANJA', 'MORADO', 'ROSA', 'BLANCO', 'NEGRO', 'CAFE', 'GRIS', 'DORADO', 'PLATEADO', 'CELESTE']
+  };
+  var LETRAS = 'AAAABCCDDEEEEFGHIIIJLLMMNNOOOOPQRRSSSTTUUVYZ';
+  var N = 11, CUANTAS = 8;
+  var DIRS = [[0, 1], [1, 0], [1, 1]];
+
+  var rejilla = J.$('rejilla'), lista = J.$('lista');
+  var S = null;   // {tema, letras[N][N], palabras:[{p, f, c, df, dc, lista}]}
+  var els = [], t = 40;
+  var inicio = null, fin = null, pendiente = null;
+
+  function crear() {
+    var nombres = []; for (var k in TEMAS) if (TEMAS.hasOwnProperty(k)) nombres.push(k);
+    var tema = nombres[Math.floor(Math.random() * nombres.length)];
+    var candidatas = J.barajar(TEMAS[tema].slice());
+    var g = [], f, c;
+    for (f = 0; f < N; f++) { g.push([]); for (c = 0; c < N; c++) g[f].push(''); }
+    var puestas = [];
+    for (var i = 0; i < candidatas.length && puestas.length < CUANTAS; i++) {
+      var p = candidatas[i];
+      if (p.length > N) continue;
+      for (var intento = 0; intento < 150; intento++) {
+        var d = DIRS[Math.floor(Math.random() * DIRS.length)];
+        var f0 = Math.floor(Math.random() * (N - (d[0] ? p.length - 1 : 0)));
+        var c0 = Math.floor(Math.random() * (N - (d[1] ? p.length - 1 : 0)));
+        var ok = true;
+        for (var j = 0; j < p.length; j++) {
+          var x = g[f0 + d[0] * j][c0 + d[1] * j];
+          if (x && x !== p.charAt(j)) { ok = false; break; }
+        }
+        if (!ok) continue;
+        for (j = 0; j < p.length; j++) g[f0 + d[0] * j][c0 + d[1] * j] = p.charAt(j);
+        puestas.push({ p: p, f: f0, c: c0, df: d[0], dc: d[1], lista: false });
+        break;
+      }
+    }
+    for (f = 0; f < N; f++) for (c = 0; c < N; c++) if (!g[f][c]) g[f][c] = LETRAS.charAt(Math.floor(Math.random() * LETRAS.length));
+    puestas.sort(function (a, b) { return a.p < b.p ? -1 : 1; });
+    S = { tema: tema, letras: g, palabras: puestas };
+    guardar();
+  }
+
+  function guardar() { J.guardar(CLAVE, S); }
+
+  function maquetar() {
+    var W = window.innerWidth, H = window.innerHeight - 80;
+    var horizontal = W > H;
+    var lado = horizontal ? Math.min(H - 30, W * 0.64) : Math.min(W - 30, H * 0.66);
+    t = Math.floor((lado - 16) / N);
+    var total = t * N + 16;
+    var gx, gy;
+    if (horizontal) {
+      gx = 20; gy = 80 + Math.floor((H - total) / 2);
+      lista.style.left = (gx + total + 30) + 'px'; lista.style.top = (gy + 10) + 'px';
+      lista.style.width = (W - gx - total - 50) + 'px';
+    } else {
+      gx = Math.floor((W - total) / 2); gy = 90;
+      lista.style.left = '30px'; lista.style.top = (gy + total + 16) + 'px';
+      lista.style.width = (W - 60) + 'px';
+    }
+    rejilla.style.left = gx + 'px'; rejilla.style.top = gy + 'px';
+    rejilla.style.width = total + 'px'; rejilla.style.height = total + 'px';
+    rejilla.innerHTML = ''; els = [];
+    for (var f = 0; f < N; f++) {
+      els.push([]);
+      for (var c = 0; c < N; c++) {
+        var d = document.createElement('div');
+        d.className = 'let';
+        d.style.left = (5 + c * t) + 'px'; d.style.top = (5 + f * t) + 'px';
+        d.style.width = t + 'px'; d.style.height = t + 'px';
+        d.style.lineHeight = t + 'px'; d.style.fontSize = Math.floor(t * 0.58) + 'px';
+        d.innerHTML = S.letras[f][c];
+        rejilla.appendChild(d); els[f].push(d);
+      }
+    }
+    pintar();
+  }
+
+  var COLORES = ['#cfe3c4', '#c9def2', '#f6d3c4', '#e6d6f2', '#f8e6a6', '#cdebe6', '#f2cbd8', '#dfe8b8'];
+  function pintar() {
+    var f, c, k, j;
+    var fondo = [];
+    for (f = 0; f < N; f++) { fondo.push([]); for (c = 0; c < N; c++) fondo[f].push(''); }
+    for (k = 0; k < S.palabras.length; k++) {
+      var w = S.palabras[k];
+      if (!w.lista) continue;
+      for (j = 0; j < w.p.length; j++) fondo[w.f + w.df * j][w.c + w.dc * j] = COLORES[k % COLORES.length];
+    }
+    var linea = celdasLinea(inicio, fin);
+    for (f = 0; f < N; f++) {
+      for (c = 0; c < N; c++) {
+        var el = els[f][c];
+        var cl = 'let';
+        if (pendiente && pendiente.f === f && pendiente.c === c) cl += ' inicio';
+        else if (enLinea(linea, f, c)) cl += ' marca';
+        el.className = cl;
+        el.style.background = (cl === 'let' && fondo[f][c]) ? fondo[f][c] : '';
+      }
+    }
+    var html = '<div id="tema">' + S.tema + '</div>';
+    var faltan = 0;
+    for (k = 0; k < S.palabras.length; k++) {
+      html += '<div class="pal' + (S.palabras[k].lista ? ' lista' : '') + '">' + S.palabras[k].p + '</div>';
+      if (!S.palabras[k].lista) faltan++;
+    }
+    lista.innerHTML = html;
+    J.$('titulo').innerHTML = faltan ? 'Faltan ' + faltan + ' palabras' : '¡Completa!';
+  }
+
+  function celdasLinea(a, b) {
+    if (!a || !b) return [];
+    var df = b.f - a.f, dc = b.c - a.c;
+    var pasos = Math.max(Math.abs(df), Math.abs(dc));
+    if (pasos === 0) return [a];
+    if (df !== 0 && dc !== 0 && Math.abs(df) !== Math.abs(dc)) return [];
+    var sf = df === 0 ? 0 : df / Math.abs(df), sc = dc === 0 ? 0 : dc / Math.abs(dc);
+    var r = [];
+    for (var i = 0; i <= pasos; i++) r.push({ f: a.f + sf * i, c: a.c + sc * i });
+    return r;
+  }
+  function enLinea(l, f, c) { for (var i = 0; i < l.length; i++) if (l[i].f === f && l[i].c === c) return true; return false; }
+
+  function comprobar(a, b) {
+    var l = celdasLinea(a, b);
+    if (l.length < 2) return false;
+    var txt = '';
+    for (var i = 0; i < l.length; i++) txt += S.letras[l[i].f][l[i].c];
+    var rev = txt.split('').reverse().join('');
+    for (var k = 0; k < S.palabras.length; k++) {
+      var w = S.palabras[k];
+      if (w.lista) continue;
+      if (l.length === w.p.length && (txt === w.p || rev === w.p)) {
+        w.lista = true;
+        J.tono(660, 0.15); setTimeout(function () { J.tono(880, 0.2); }, 110);
+        J.aviso('¡' + w.p.charAt(0) + w.p.substring(1).toLowerCase() + '!');
+        guardar();
+        revisarFin();
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function revisarFin() {
+    for (var k = 0; k < S.palabras.length; k++) if (!S.palabras[k].lista) return;
+    setTimeout(function () {
+      J.dialogo('¡Muy bien! 🎉', 'Encontraste todas las palabras.', [{ texto: 'Otra sopa', accion: function () { crear(); maquetar(); } }]);
+    }, 900);
+  }
+
+  function celdaEn(x, y) {
+    var r = rejilla.getBoundingClientRect();
+    var c = Math.floor((x - r.left - 5) / t), f = Math.floor((y - r.top - 5) / t);
+    if (f < 0 || c < 0 || f >= N || c >= N) return null;
+    return { f: f, c: c };
+  }
+
+  var arrastrando = false;
+  function empezar(x, y) {
+    var p = celdaEn(x, y);
+    if (!p) return;
+    arrastrando = true; inicio = p; fin = p;
+    pintar();
+  }
+  function seguir(x, y) {
+    if (!arrastrando) return;
+    var p = celdaEn(x, y);
+    if (p && (p.f !== fin.f || p.c !== fin.c)) { fin = p; pintar(); }
+  }
+  function soltar() {
+    if (!arrastrando) return;
+    arrastrando = false;
+    var a = inicio, b = fin;
+    inicio = fin = null;
+    if (a.f === b.f && a.c === b.c) {
+      // modo tocar: primera letra y luego última
+      if (!pendiente) { pendiente = a; J.tono(500, 0.05); }
+      else if (pendiente.f === a.f && pendiente.c === a.c) pendiente = null;
+      else {
+        var ok = comprobar(pendiente, a);
+        if (!ok) J.tono(200, 0.12);
+        pendiente = ok ? null : a;
+      }
+    } else {
+      pendiente = null;
+      if (!comprobar(a, b)) J.tono(200, 0.12);
+    }
+    pintar();
+  }
+
+  rejilla.addEventListener('touchstart', function (e) { e.preventDefault(); var q = e.touches[0]; empezar(q.clientX, q.clientY); }, false);
+  rejilla.addEventListener('touchmove', function (e) { e.preventDefault(); var q = e.touches[0]; seguir(q.clientX, q.clientY); }, false);
+  rejilla.addEventListener('touchend', function (e) { e.preventDefault(); soltar(); }, false);
+  rejilla.addEventListener('mousedown', function (e) { empezar(e.clientX, e.clientY); }, false);
+  window.addEventListener('mousemove', function (e) { seguir(e.clientX, e.clientY); }, false);
+  window.addEventListener('mouseup', function () { soltar(); }, false);
+
+  J.$('nueva').onclick = function () { pendiente = null; crear(); maquetar(); };
+  J.iniciarBarra(guardar);
+  J.alRedimensionar(maquetar);
+
+  S = J.cargar(CLAVE);
+  if (!S || !S.letras) crear();
+  maquetar();
+})();
+</script>
+</body>
+</html>

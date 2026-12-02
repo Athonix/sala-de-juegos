@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="es" manifest="tiendita.appcache">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Brincos">
+<link rel="apple-touch-icon" href="iconos/brincos.png">
+<title>Brincos</title>
+<link rel="stylesheet" href="comun.css">
+<style>
+  body { background: #cfe6f2; }
+  #lienzo { position: absolute; left: 0; top: 0; }
+  #barra { z-index: 5; }
+  #inicio { position: absolute; left: 0; right: 0; top: 30%; text-align: center; z-index: 6; }
+  #inicio p { font-size: 26px; margin-bottom: 22px; line-height: 1.4; }
+  #inicio .btn { font-size: 30px; padding: 22px 46px; }
+</style>
+</head>
+<body>
+<canvas id="lienzo"></canvas>
+<div id="barra">
+  <button id="volver" class="btn claro">&#8592; Inicio</button>
+  <button id="sonido" class="btn claro"></button>
+  <div id="titulo">Brincos</div>
+  <div id="info">R&eacute;cord: 0</div>
+</div>
+<div id="inicio">
+  <p>Ayuda a la ranita a subir.<br>Inclina el iPad hacia los lados,<br>o deja el dedo en la izquierda o la derecha.</p>
+  <button id="empezar" class="btn">Empezar</button>
+</div>
+<div id="aviso"></div>
+<div id="capa"><div id="caja"><h2 id="ctitulo"></h2><p id="ctexto"></p><div id="cbotones"></div></div></div>
+<script src="comun.js"></script>
+<script>
+(function () {
+  'use strict';
+  var CLAVE = 'abuela-brincos-v1';
+  var lienzo = J.$('lienzo'), ctx = lienzo.getContext('2d');
+  var W = 0, H = 0, U = 10;                 // U = unidad de tamaño
+  var rana, plataformas, camara, altura, record = 0, jugando = false, ultimo = 0;
+  var inclinacion = 0, dedo = 0;            // -1 izquierda, 1 derecha
+  var g = J.cargar(CLAVE); if (g) record = g.record || 0;
+
+  function maquetar() {
+    W = window.innerWidth; H = window.innerHeight;
+    lienzo.width = W; lienzo.height = H;
+    lienzo.style.width = W + 'px'; lienzo.style.height = H + 'px';
+    U = Math.min(W, H) / 60;
+    if (!jugando) dibujar();
+  }
+
+  function nuevaPlataforma(y, facil) {
+    var ancho = facil ? U * 20 : U * (13 - Math.min(5, altura / 3000));
+    if (facil) return { x: W / 2 - ancho / 2 + (Math.random() - 0.5) * W * 0.35, y: y, w: ancho, vx: 0 };
+    var mueve = altura > 1500 && Math.random() < 0.25;
+    return { x: Math.random() * (W - ancho), y: y, w: ancho, vx: mueve ? (Math.random() < 0.5 ? -1 : 1) * U * 8 : 0 };
+  }
+
+  function preparar() {
+    altura = 0;
+    camara = 0;
+    rana = { x: W / 2, y: H - U * 12, vx: 0, vy: 0, r: U * 3.2, mira: 1 };
+    plataformas = [{ x: W / 2 - U * 8, y: H - U * 6, w: U * 16, vx: 0 }];
+    var y = H - U * 6;
+    var n = 0;
+    while (y > -H) { y -= U * (8 + Math.random() * 6); plataformas.push(nuevaPlataforma(y, n < 8)); n++; }
+  }
+
+  var SALTO = 0;
+  function paso(dt) {
+    var gravedad = U * 90;
+    SALTO = -Math.sqrt(2 * gravedad * U * 22);
+    var control = dedo !== 0 ? dedo : Math.max(-1, Math.min(1, inclinacion / 18));
+    rana.vx = control * U * 45;
+    if (control) rana.mira = control > 0 ? 1 : -1;
+    rana.vy += gravedad * dt;
+    var antesY = rana.y;
+    rana.x += rana.vx * dt; rana.y += rana.vy * dt;
+    if (rana.x < -rana.r) rana.x = W + rana.r; else if (rana.x > W + rana.r) rana.x = -rana.r;
+
+    for (var i = 0; i < plataformas.length; i++) {
+      var p = plataformas[i];
+      if (p.vx) { p.x += p.vx * dt; if (p.x < 0 || p.x + p.w > W) p.vx = -p.vx; }
+      var pie = rana.y + rana.r * 0.8, pieAntes = antesY + rana.r * 0.8;
+      if (rana.vy > 0 && pieAntes <= p.y && pie >= p.y && rana.x > p.x - rana.r * 0.5 && rana.x < p.x + p.w + rana.r * 0.5) {
+        rana.y = p.y - rana.r * 0.8;
+        rana.vy = SALTO;
+        J.tono(520, 0.07, 'triangle');
+      }
+    }
+    // la cámara sube cuando la rana pasa del 40% de la pantalla
+    var limite = camara + H * 0.4;
+    if (rana.y < limite) {
+      var sube = limite - rana.y;
+      camara -= sube;
+      altura += sube;
+    }
+    // quitar plataformas de abajo y crear nuevas arriba
+    for (i = plataformas.length - 1; i >= 0; i--) if (plataformas[i].y > camara + H + U * 5) plataformas.splice(i, 1);
+    var masAlta = plataformas.length ? plataformas[plataformas.length - 1].y : camara;
+    while (masAlta > camara - H * 0.5) {
+      masAlta -= U * (8 + Math.random() * (6 + Math.min(6, altura / 2500)));
+      plataformas.push(nuevaPlataforma(masAlta));
+    }
+    if (rana.y - rana.r > camara + H) terminar();
+  }
+
+  function dibujar() {
+    var cielo = ctx.createLinearGradient(0, 0, 0, H);
+    cielo.addColorStop(0, '#9fd0ea'); cielo.addColorStop(1, '#e8f4ec');
+    ctx.fillStyle = cielo; ctx.fillRect(0, 0, W, H);
+    if (!rana) return;
+    var i;
+    // nubes suaves
+    ctx.fillStyle = 'rgba(255,255,255,0.55)';
+    for (i = 0; i < 4; i++) {
+      var ny = ((i * H / 3 - camara * 0.3) % (H * 1.3) + H * 1.3) % (H * 1.3) - H * 0.15;
+      var nx = (i * 0.29 * W + 60) % W;
+      ctx.beginPath(); ctx.arc(nx, ny, U * 6, 0, Math.PI * 2); ctx.arc(nx + U * 6, ny + U, U * 5, 0, Math.PI * 2); ctx.arc(nx - U * 6, ny + U, U * 4, 0, Math.PI * 2); ctx.fill();
+    }
+    for (i = 0; i < plataformas.length; i++) {
+      var p = plataformas[i], y = p.y - camara;
+      ctx.fillStyle = p.vx ? '#4f8fbf' : '#8a5a33';
+      redondo(p.x, y, p.w, U * 2.2, U);
+      ctx.fillStyle = p.vx ? '#7fb6dd' : '#6fae4f';
+      redondo(p.x, y - U * 0.4, p.w, U * 1.1, U * 0.6);
+    }
+    ctx.save();
+    ctx.translate(rana.x, rana.y - camara);
+    ctx.scale(-rana.mira, 1);
+    ctx.fillStyle = '#000';
+    ctx.font = Math.round(rana.r * 2) + 'px "Apple Color Emoji", sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('🐸', 0, 0);
+    ctx.restore();
+    if (jugando) J.$('titulo').innerHTML = Math.floor(altura / U / 2) + ' metros';
+  }
+  function redondo(x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y); ctx.lineTo(x + w - r, y); ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+    ctx.lineTo(x + w, y + h - r); ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    ctx.lineTo(x + r, y + h); ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+    ctx.lineTo(x, y + r); ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.fill();
+  }
+
+  var raf = window.requestAnimationFrame || window.webkitRequestAnimationFrame || function (f) { return setTimeout(function () { f(Date.now()); }, 16); };
+  function ciclo() {
+    if (!jugando) return;
+    var ahora = Date.now();
+    var dt = Math.min(0.04, (ahora - ultimo) / 1000);
+    ultimo = ahora;
+    paso(dt);
+    dibujar();
+    if (jugando) raf(ciclo);
+  }
+
+  function empezar() {
+    J.$('inicio').style.display = 'none';
+    preparar();
+    jugando = true; ultimo = Date.now();
+    raf(ciclo);
+  }
+  function terminar() {
+    jugando = false;
+    var metros = Math.floor(altura / U / 2);
+    var nuevo = metros > record;
+    if (nuevo) record = metros;
+    J.guardar(CLAVE, { record: record });
+    J.$('info').innerHTML = 'Récord: ' + record + ' m';
+    J.tono(300, 0.25); setTimeout(function () { J.tono(220, 0.3); }, 160);
+    J.dialogo('¡Oh, se cayó!', 'La ranita subió <b>' + metros + ' metros</b>.' + (nuevo ? '<br>¡Nuevo récord!' : '<br>Tu récord es ' + record + ' m.'),
+      [{ texto: 'Otra vez', accion: empezar }, { texto: 'Descansar', claro: true, accion: function () { J.$('inicio').style.display = 'block'; } }]);
+  }
+
+  // inclinación: depende de cómo esté girado el iPad
+  window.addEventListener('deviceorientation', function (e) {
+    var o = window.orientation || 0;
+    var v;
+    if (o === 90) v = e.beta; else if (o === -90) v = -e.beta; else if (o === 180) v = -e.gamma; else v = e.gamma;
+    inclinacion = v || 0;
+  }, false);
+
+  // dedo: mitad izquierda o derecha
+  function dedoEn(x) { dedo = x < W / 2 ? -1 : 1; }
+  lienzo.addEventListener('touchstart', function (e) { e.preventDefault(); dedoEn(e.touches[0].clientX); }, false);
+  lienzo.addEventListener('touchmove', function (e) { e.preventDefault(); dedoEn(e.touches[0].clientX); }, false);
+  lienzo.addEventListener('touchend', function (e) { e.preventDefault(); if (!e.touches.length) dedo = 0; else dedoEn(e.touches[0].clientX); }, false);
+  lienzo.addEventListener('mousedown', function (e) { dedoEn(e.clientX); }, false);
+  window.addEventListener('mouseup', function () { dedo = 0; }, false);
+  window.addEventListener('keydown', function (e) { if (e.keyCode === 37) dedo = -1; if (e.keyCode === 39) dedo = 1; }, false);
+  window.addEventListener('keyup', function (e) { if (e.keyCode === 37 || e.keyCode === 39) dedo = 0; }, false);
+
+  J.$('empezar').onclick = empezar;
+  J.iniciarBarra();
+  J.$('info').innerHTML = 'Récord: ' + record + ' m';
+  J.alRedimensionar(maquetar);
+  maquetar();
+})();
+</script>
+</body>
+</html>

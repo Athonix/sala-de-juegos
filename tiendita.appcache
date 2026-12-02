@@ -1,0 +1,27 @@
+CACHE MANIFEST
+# version 20261201-232221
+
+CACHE:
+bloques.html
+brincos.html
+comun.css
+comun.js
+cortar.html
+frutas.html
+index.html
+memorama.html
+solitario.html
+sopa.html
+sudoku.html
+iconos/bloques.png
+iconos/brincos.png
+iconos/cortar.png
+iconos/frutas.png
+iconos/memorama.png
+iconos/solitario.png
+iconos/sopa.png
+iconos/sudoku.png
+iconos/tiendita.png
+
+NETWORK:
+*

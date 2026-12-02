@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="es" manifest="tiendita.appcache">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Sudoku">
+<title>Sudoku</title>
+<link rel="stylesheet" href="comun.css">
+<style>
+  #rejilla { position: absolute; background: #3b2f22; border-radius: 10px; }
+  .cel { position: absolute; background: #fffaf0; text-align: center; font-weight: 600; color: #2a5d8f; }
+  .cel.fija { color: #3b2f22; font-weight: 800; }
+  .cel.mismo { background: #f3e3c6; }
+  .cel.sel { background: #f2c48d; }
+  .cel.error { color: #c0392b; }
+  #teclado { position: absolute; text-align: center; font-size: 0; }
+  .tecla {
+    display: inline-block; border: 0; border-radius: 14px; background: #3d5a36; color: #fff;
+    font-family: inherit; font-weight: 700; margin: 5px; vertical-align: top;
+  }
+  .tecla.borrar { background: #e3d5bc; color: #3b2f22; }
+  .tecla.hecho { opacity: 0.3; }
+  #niveles { position: absolute; left: 0; right: 0; top: 140px; text-align: center; display: none; }
+  #niveles h2 { font-size: 34px; margin-bottom: 26px; }
+  #niveles .btn { display: block; width: 340px; margin: 0 auto 18px auto; font-size: 28px; padding: 22px; }
+</style>
+</head>
+<body>
+<div id="barra">
+  <button id="volver" class="btn claro">&#8592; Inicio</button>
+  <button id="sonido" class="btn claro"></button>
+  <div id="titulo">Sudoku</div>
+  <div id="info"></div>
+</div>
+<div id="rejilla"></div>
+<div id="teclado"></div>
+<div id="niveles">
+  <h2>Elige el nivel</h2>
+  <button class="btn" data-q="38">F&aacute;cil</button>
+  <button class="btn" data-q="47">Normal</button>
+  <button class="btn" data-q="53">Dif&iacute;cil</button>
+</div>
+<div id="aviso"></div>
+<div id="capa"><div id="caja"><h2 id="ctitulo"></h2><p id="ctexto"></p><div id="cbotones"></div></div></div>
+<script src="comun.js"></script>
+<script>
+(function () {
+  'use strict';
+  var CLAVE = 'abuela-sudoku-v1';
+  var rejilla = J.$('rejilla'), teclado = J.$('teclado');
+  var sol = [], ini = [], act = [];   // arrays de 81
+  var sel = -1, nivel = '';
+  var els = [];
+
+  // ---------- generador ----------
+  function fila(i) { return Math.floor(i / 9); }
+  function col(i) { return i % 9; }
+  function caja(i) { return Math.floor(fila(i) / 3) * 3 + Math.floor(col(i) / 3); }
+  var VECINOS = [];
+  (function () {
+    for (var i = 0; i < 81; i++) {
+      var v = [];
+      for (var k = 0; k < 81; k++) {
+        if (k !== i && (fila(k) === fila(i) || col(k) === col(i) || caja(k) === caja(i))) v.push(k);
+      }
+      VECINOS.push(v);
+    }
+  })();
+  function puede(g, i, v) {
+    var vs = VECINOS[i];
+    for (var k = 0; k < vs.length; k++) if (g[vs[k]] === v) return false;
+    return true;
+  }
+  function llenar(g) {
+    var i = g.indexOf(0);
+    if (i < 0) return true;
+    var nums = J.barajar([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+    for (var k = 0; k < 9; k++) {
+      if (puede(g, i, nums[k])) { g[i] = nums[k]; if (llenar(g)) return true; g[i] = 0; }
+    }
+    return false;
+  }
+  // cuenta soluciones (hasta "limite") eligiendo siempre la casilla con menos opciones
+  function opciones(g, i) {
+    var usado = 0, vs = VECINOS[i];
+    for (var k = 0; k < vs.length; k++) usado |= 1 << g[vs[k]];
+    return usado;
+  }
+  function contar(g, limite) {
+    var mejor = -1, mejorUsado = 0, menos = 10;
+    for (var i = 0; i < 81; i++) {
+      if (g[i]) continue;
+      var u = opciones(g, i), libres = 0;
+      for (var v = 1; v <= 9; v++) if (!(u & (1 << v))) libres++;
+      if (libres === 0) return 0;
+      if (libres < menos) { menos = libres; mejor = i; mejorUsado = u; if (libres === 1) break; }
+    }
+    if (mejor < 0) return 1;
+    var n = 0;
+    for (var w = 1; w <= 9 && n < limite; w++) {
+      if (mejorUsado & (1 << w)) continue;
+      g[mejor] = w; n += contar(g, limite - n); g[mejor] = 0;
+    }
+    return n;
+  }
+  function generar(quitar) {
+    var g = []; for (var i = 0; i < 81; i++) g.push(0);
+    llenar(g);
+    sol = g.slice();
+    var p = g.slice();
+    var orden = []; for (i = 0; i < 81; i++) orden.push(i);
+    J.barajar(orden);
+    var quitados = 0;
+    for (i = 0; i < 81 && quitados < quitar; i++) {
+      var k = orden[i], v = p[k];
+      p[k] = 0;
+      if (contar(p.slice(), 2) !== 1) p[k] = v; else quitados++;
+    }
+    ini = p.slice(); act = p.slice();
+  }
+
+  // ---------- dibujo ----------
+  function maquetar() {
+    var W = window.innerWidth, H = window.innerHeight - 80;
+    var horizontal = W > H;
+    var lado = horizontal ? Math.min(H - 30, W * 0.62) : Math.min(W - 30, H * 0.68);
+    var t = Math.floor((lado - 12) / 9);
+    var total = t * 9 + 12;
+    var gx, gy;
+    if (horizontal) { gx = Math.floor((W * 0.62 - total) / 2) + 10; gy = 80 + Math.floor((H - total) / 2); }
+    else { gx = Math.floor((W - total) / 2); gy = 90; }
+    rejilla.style.left = gx + 'px'; rejilla.style.top = gy + 'px';
+    rejilla.style.width = total + 'px'; rejilla.style.height = total + 'px';
+    rejilla.innerHTML = ''; els = [];
+    for (var i = 0; i < 81; i++) {
+      var d = document.createElement('div');
+      d.className = 'cel';
+      var f = fila(i), c = col(i);
+      d.style.left = (3 + c * t + Math.floor(c / 3) * 3) + 'px';
+      d.style.top = (3 + f * t + Math.floor(f / 3) * 3) + 'px';
+      d.style.width = (t - 2) + 'px'; d.style.height = (t - 2) + 'px';
+      d.style.lineHeight = (t - 2) + 'px'; d.style.fontSize = Math.floor(t * 0.6) + 'px';
+      d.indice = i;
+      rejilla.appendChild(d); els.push(d);
+    }
+    // teclado
+    var tk;
+    teclado.innerHTML = '';
+    if (horizontal) {
+      var anchoT = W - (gx + total) - 30;
+      tk = Math.min(96, Math.floor(anchoT / 3) - 10);
+      teclado.style.left = (gx + total + 15) + 'px';
+      teclado.style.top = (gy + Math.floor((total - (tk + 10) * 4) / 2)) + 'px';
+      teclado.style.width = ((tk + 10) * 3) + 'px';
+    } else {
+      tk = Math.min(80, Math.floor((W - 20) / 5) - 10);
+      teclado.style.left = '0px'; teclado.style.width = W + 'px';
+      teclado.style.top = (gy + total + 14) + 'px';
+    }
+    for (var n = 1; n <= 10; n++) {
+      var b = document.createElement('button');
+      b.className = 'tecla' + (n === 10 ? ' borrar' : '');
+      b.innerHTML = n === 10 ? '✕' : String(n);
+      b.valor = n === 10 ? 0 : n;
+      b.style.width = (n === 10 && horizontal ? (tk * 3 + 20) : tk) + 'px';
+      b.style.height = tk + 'px';
+      b.style.fontSize = Math.floor(tk * 0.5) + 'px';
+      teclado.appendChild(b);
+    }
+    pintar();
+  }
+
+  function pintar() {
+    var vSel = sel >= 0 ? act[sel] : 0;
+    var cuenta = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+    for (var i = 0; i < 81; i++) {
+      var d = els[i];
+      if (!d) continue;
+      var v = act[i];
+      if (v) cuenta[v]++;
+      d.innerHTML = v ? v : '';
+      var cl = 'cel';
+      if (ini[i]) cl += ' fija';
+      else if (v && v !== sol[i]) cl += ' error';
+      if (i === sel) cl += ' sel';
+      else if (vSel && v === vSel) cl += ' mismo';
+      d.className = cl;
+    }
+    var teclas = teclado.childNodes;
+    for (var k = 0; k < teclas.length; k++) {
+      var tv = teclas[k].valor;
+      teclas[k].className = 'tecla' + (tv === 0 ? ' borrar' : '') + (tv && cuenta[tv] >= 9 ? ' hecho' : '');
+    }
+    var faltan = 0;
+    for (i = 0; i < 81; i++) if (act[i] !== sol[i]) faltan++;
+    J.$('titulo').innerHTML = 'Sudoku ' + nivel;
+    J.$('info').innerHTML = faltan ? 'Faltan ' + faltan + ' casillas' : '';
+  }
+
+  function guardar() { if (sol.length) J.guardar(CLAVE, { sol: sol, ini: ini, act: act, nivel: nivel }); }
+
+  function poner(v) {
+    if (sel < 0 || ini[sel]) { J.aviso('Primero toca una casilla vacía'); return; }
+    act[sel] = v;
+    J.tono(v && v !== sol[sel] ? 200 : 500, 0.08, 'triangle');
+    pintar(); guardar();
+    for (var i = 0; i < 81; i++) if (act[i] !== sol[i]) return;
+    J.borrar(CLAVE);
+    setTimeout(function () {
+      J.tono(660, 0.2); setTimeout(function () { J.tono(880, 0.3); }, 150);
+      J.dialogo('¡Lo resolviste! 🎉', 'Terminaste el sudoku ' + nivel.toLowerCase() + '.', [{ texto: 'Otro sudoku', accion: elegirNivel }]);
+    }, 300);
+  }
+
+  function elegirNivel() {
+    sol = []; ini = []; act = []; sel = -1;
+    rejilla.style.display = 'none'; teclado.style.display = 'none';
+    J.$('titulo').innerHTML = 'Sudoku'; J.$('info').innerHTML = '';
+    J.$('niveles').style.display = 'block';
+  }
+  function mostrarJuego() {
+    J.$('niveles').style.display = 'none';
+    rejilla.style.display = 'block'; teclado.style.display = 'block';
+    maquetar();
+  }
+
+  var bn = J.$('niveles').getElementsByTagName('button');
+  for (var k = 0; k < bn.length; k++) {
+    bn[k].onclick = function () {
+      var q = parseInt(this.getAttribute('data-q'), 10);
+      nivel = this.innerHTML.replace(/&[a-z]+;/g, function (m) { return m === '&aacute;' ? 'á' : m === '&iacute;' ? 'í' : m; });
+      J.$('niveles').style.display = 'none';
+      J.$('titulo').innerHTML = 'Preparando&hellip;';
+      setTimeout(function () { generar(q); sel = -1; mostrarJuego(); guardar(); }, 30);
+    };
+  }
+
+  function toqueRejilla(t) {
+    while (t && t !== rejilla && t.indice === undefined) t = t.parentNode;
+    if (!t || t.indice === undefined) return;
+    sel = t.indice; pintar();
+  }
+  function toqueTeclado(t) {
+    while (t && t !== teclado && t.valor === undefined) t = t.parentNode;
+    if (!t || t.valor === undefined) return;
+    poner(t.valor);
+  }
+  rejilla.addEventListener('touchstart', function (e) { e.preventDefault(); toqueRejilla(e.target); }, false);
+  rejilla.addEventListener('mousedown', function (e) { toqueRejilla(e.target); }, false);
+  teclado.addEventListener('touchstart', function (e) { e.preventDefault(); toqueTeclado(e.target); }, false);
+  teclado.addEventListener('mousedown', function (e) { toqueTeclado(e.target); }, false);
+
+  J.iniciarBarra(guardar);
+  J.alRedimensionar(function () { if (sol.length) maquetar(); });
+
+  var g = J.cargar(CLAVE);
+  if (g && g.sol && g.sol.length === 81) { sol = g.sol; ini = g.ini; act = g.act; nivel = g.nivel || ''; mostrarJuego(); }
+  else elegirNivel();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,35 @@
+* { -webkit-box-sizing: border-box; box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; overflow: hidden; }
+body {
+  background: #f4ecdd; color: #3b2f22;
+  font-family: -apple-system, "Helvetica Neue", Helvetica, Arial, sans-serif;
+  -webkit-user-select: none; user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: rgba(0,0,0,0);
+}
+.btn {
+  display: inline-block; border: 0; border-radius: 14px;
+  background: #3d5a36; color: #fff; font-size: 22px; font-weight: 600;
+  padding: 14px 22px; font-family: inherit; text-decoration: none;
+}
+.btn.claro { background: #e3d5bc; color: #3b2f22; }
+.btn.chico { font-size: 19px; padding: 11px 16px; }
+#barra { position: absolute; left: 0; right: 0; top: 0; height: 80px; text-align: center; padding-top: 14px; }
+#volver { position: absolute; left: 16px; top: 14px; }
+#sonido { position: absolute; right: 16px; top: 14px; min-width: 62px; text-align: center; }
+#titulo { font-size: 26px; font-weight: 700; line-height: 30px; }
+#info { font-size: 19px; color: #7a6650; margin-top: 2px; }
+#aviso {
+  position: absolute; left: 0; right: 0; top: 45%; text-align: center;
+  font-size: 44px; font-weight: 800; color: #d9822b; text-shadow: 0 2px 0 #fff;
+  opacity: 0; -webkit-transition: opacity 0.3s; transition: opacity 0.3s; pointer-events: none; z-index: 50;
+}
+#capa { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background: rgba(59,47,34,0.55); display: none; z-index: 100; }
+#caja {
+  position: absolute; left: 50%; top: 50%; width: 520px; margin-left: -260px; margin-top: -170px;
+  background: #fffaf0; border-radius: 24px; padding: 34px 30px; text-align: center;
+}
+#caja h2 { font-size: 36px; margin-bottom: 12px; }
+#caja p { font-size: 24px; margin-bottom: 26px; line-height: 1.35; }
+#caja .btn { font-size: 24px; padding: 16px 28px; margin: 6px; }
+@media (max-width: 560px) { #caja { width: 92%; left: 4%; margin-left: 0; } }

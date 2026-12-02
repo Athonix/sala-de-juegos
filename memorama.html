@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="es" manifest="tiendita.appcache">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Memorama">
+<title>Memorama</title>
+<link rel="stylesheet" href="comun.css">
+<style>
+  #mesa { position: absolute; }
+  .carta {
+    position: absolute; border-radius: 16px; overflow: hidden;
+    background: #3d5a36; border: 4px solid #fffaf0;
+    box-shadow: 0 3px 0 rgba(0,0,0,0.15);
+  }
+  .carta .dorso { position: absolute; left: 0; top: 0; right: 0; bottom: 0; text-align: center; color: #f4ecdd; }
+  .carta .cara { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: none; background-color: #fffaf0; background-position: center; background-size: cover; background-repeat: no-repeat; text-align: center; }
+  .carta.vista .cara { display: block; }
+  .carta.vista .dorso { display: none; }
+  .carta.lista { opacity: 0.75; border-color: #81b29a; }
+
+  #menu { position: absolute; left: 0; right: 0; top: 86px; bottom: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; text-align: center; padding: 10px 20px 30px 20px; display: none; }
+  #menu h2 { font-size: 30px; margin: 10px 0 16px 0; }
+  .niveles .btn { display: inline-block; width: 280px; margin: 0 8px 14px 8px; font-size: 24px; padding: 18px; }
+  #fotosCaja { max-width: 860px; margin: 18px auto 0 auto; background: #fffaf0; border: 3px solid #e3d5bc; border-radius: 22px; padding: 18px; }
+  #fotosCaja p { font-size: 20px; color: #7a6650; margin-bottom: 14px; line-height: 1.35; }
+  #subir { position: relative; overflow: hidden; display: inline-block; }
+  #subir input { position: absolute; left: 0; top: 0; width: 100%; height: 100%; opacity: 0; font-size: 200px; }
+  #miniaturas { margin-top: 16px; font-size: 0; }
+  .mini { display: inline-block; position: relative; width: 104px; height: 104px; margin: 8px; border-radius: 12px; background-color: #eee; background-position: center; background-size: cover; vertical-align: top; }
+  .mini .quitar { position: absolute; right: -10px; top: -10px; width: 40px; height: 40px; border-radius: 20px; background: #c0392b; color: #fff; font-size: 22px; line-height: 40px; text-align: center; font-weight: 700; }
+  #borrarTodas { margin-top: 12px; }
+</style>
+</head>
+<body>
+<div id="barra">
+  <button id="volver" class="btn claro">&#8592; Inicio</button>
+  <button id="sonido" class="btn claro"></button>
+  <div id="titulo">Memorama</div>
+  <div id="info">Encuentra las parejas</div>
+</div>
+<div id="mesa"></div>
+<div id="menu">
+  <h2>&iquest;Cu&aacute;ntas cartas?</h2>
+  <div class="niveles">
+    <button class="btn" data-n="6">12 cartas (f&aacute;cil)</button>
+    <button class="btn" data-n="8">16 cartas (normal)</button>
+    <button class="btn" data-n="10">20 cartas (dif&iacute;cil)</button>
+  </div>
+  <div id="fotosCaja">
+    <h2>Mis fotos</h2>
+    <p id="fotosTexto"></p>
+    <span id="subir" class="btn">&#128247; Agregar fotos<input id="archivo" type="file" accept="image/*" multiple></span>
+    <div id="miniaturas"></div>
+    <button id="borrarTodas" class="btn claro chico">Quitar todas las fotos</button>
+  </div>
+</div>
+<div id="aviso"></div>
+<div id="capa"><div id="caja"><h2 id="ctitulo"></h2><p id="ctexto"></p><div id="cbotones"></div></div></div>
+<script src="comun.js"></script>
+<script>
+(function () {
+  'use strict';
+  var CLAVE = 'abuela-memorama-v2';
+  var CLAVE_FOTOS = 'abuela-fotos-v1';
+  var MAX_FOTOS = 30;
+  var LADO_FOTO = 240;
+  // dibujos de respaldo cuando no hay fotos suficientes (todos existen en iOS 9)
+  var DIBUJOS = ['🍎', '🌻', '🐱', '🐶', '🌹', '🍓', '🐟', '🌺', '🐦', '🍉', '🌵', '🐢'];
+
+  var mesa = J.$('mesa'), menu = J.$('menu');
+  var fotos = J.cargar(CLAVE_FOTOS) || [];
+  var cartas = [];      // [{v: foto en texto o emoji, foto: bool, lista}]
+  var pares = 8;
+  var abiertas = [];
+  var intentos = 0, encontradas = 0;
+  var bloqueado = false;
+  var els = [];
+
+  function guardar() {
+    if (cartas.length) J.guardar(CLAVE, { cartas: cartas, pares: pares, intentos: intentos, encontradas: encontradas });
+  }
+
+  // ---------- juego ----------
+  function mejorRejilla(n) {
+    var w = window.innerWidth, h = window.innerHeight - 90;
+    var mejor = null;
+    for (var cols = 2; cols <= n; cols++) {
+      if (n % cols) continue;
+      var filas = n / cols;
+      var lado = Math.min((w - 30) / cols, (h - 20) / filas);
+      if (!mejor || lado > mejor.lado) mejor = { cols: cols, filas: filas, lado: lado };
+    }
+    return mejor;
+  }
+
+  function maquetar() {
+    if (!cartas.length) return;
+    var m = mejorRejilla(cartas.length);
+    var lado = Math.floor(m.lado);
+    var w = window.innerWidth, h = window.innerHeight - 90;
+    mesa.style.left = Math.floor((w - lado * m.cols) / 2) + 'px';
+    mesa.style.top = (90 + Math.floor((h - lado * m.filas) / 2)) + 'px';
+    for (var i = 0; i < els.length; i++) {
+      var f = Math.floor(i / m.cols), c = i % m.cols;
+      var el = els[i];
+      el.style.left = (c * lado + 5) + 'px';
+      el.style.top = (f * lado + 5) + 'px';
+      el.style.width = (lado - 10) + 'px';
+      el.style.height = (lado - 10) + 'px';
+      el.firstChild.style.fontSize = Math.floor(lado * 0.42) + 'px';
+      el.firstChild.style.lineHeight = (lado - 18) + 'px';
+      el.lastChild.style.fontSize = Math.floor(lado * 0.55) + 'px';
+      el.lastChild.style.lineHeight = (lado - 18) + 'px';
+    }
+  }
+
+  function dibujar() {
+    mesa.innerHTML = '';
+    els = [];
+    for (var i = 0; i < cartas.length; i++) {
+      var el = document.createElement('div');
+      el.className = 'carta' + (cartas[i].lista ? ' vista lista' : '');
+      var dorso = document.createElement('div');
+      dorso.className = 'dorso';
+      dorso.innerHTML = '🌻';
+      var cara = document.createElement('div');
+      cara.className = 'cara';
+      if (cartas[i].foto) cara.style.backgroundImage = 'url(' + cartas[i].v + ')';
+      else cara.innerHTML = cartas[i].v;
+      el.appendChild(dorso); el.appendChild(cara);
+      el.indice = i;
+      mesa.appendChild(el);
+      els.push(el);
+    }
+    maquetar();
+    pintarDatos();
+  }
+
+  function pintarDatos() {
+    J.$('titulo').innerHTML = encontradas + ' de ' + pares + ' parejas';
+    J.$('info').innerHTML = 'Intentos: ' + intentos;
+  }
+
+  function tocar(i) {
+    if (bloqueado || i === undefined) return;
+    var c = cartas[i];
+    if (c.lista || abiertas.indexOf(i) >= 0) return;
+    els[i].className = 'carta vista';
+    J.tono(520, 0.08);
+    abiertas.push(i);
+    if (abiertas.length < 2) return;
+    intentos++;
+    var a = abiertas[0], b = abiertas[1];
+    if (cartas[a].v === cartas[b].v) {
+      cartas[a].lista = cartas[b].lista = true;
+      encontradas++;
+      abiertas = [];
+      setTimeout(function () {
+        els[a].className = 'carta vista lista'; els[b].className = 'carta vista lista';
+        J.tono(660, 0.15); setTimeout(function () { J.tono(880, 0.2); }, 110);
+      }, 350);
+      pintarDatos(); guardar();
+      if (encontradas === pares) {
+        J.borrar(CLAVE);
+        setTimeout(function () {
+          J.dialogo('¡Ganaste! 🎉', 'Encontraste todas las parejas en ' + intentos + ' intentos.',
+            [{ texto: 'Jugar otra vez', accion: mostrarMenu }]);
+        }, 800);
+      }
+    } else {
+      bloqueado = true;
+      pintarDatos(); guardar();
+      setTimeout(function () {
+        els[a].className = 'carta'; els[b].className = 'carta';
+        abiertas = []; bloqueado = false;
+      }, 1300);
+    }
+  }
+
+  function empezar(n) {
+    pares = n;
+    var elegidas = [];
+    var mezcla = J.barajar(fotos.slice());
+    var i;
+    for (i = 0; i < mezcla.length && elegidas.length < n; i++) elegidas.push({ v: mezcla[i], foto: true });
+    var dib = J.barajar(DIBUJOS.slice());
+    for (i = 0; elegidas.length < n; i++) elegidas.push({ v: dib[i], foto: false });
+    var lista = [];
+    for (i = 0; i < n; i++) {
+      lista.push({ v: elegidas[i].v, foto: elegidas[i].foto, lista: false });
+      lista.push({ v: elegidas[i].v, foto: elegidas[i].foto, lista: false });
+    }
+    cartas = J.barajar(lista);
+    intentos = 0; encontradas = 0; abiertas = [];
+    menu.style.display = 'none';
+    mesa.style.display = 'block';
+    dibujar(); guardar();
+  }
+
+  function mostrarMenu() {
+    cartas = []; mesa.innerHTML = ''; els = [];
+    mesa.style.display = 'none';
+    J.$('titulo').innerHTML = 'Memorama';
+    J.$('info').innerHTML = 'Encuentra las parejas';
+    menu.style.display = 'block';
+    pintarFotos();
+  }
+
+  // ---------- mis fotos ----------
+  function pintarFotos() {
+    var cont = J.$('miniaturas');
+    cont.innerHTML = '';
+    for (var i = 0; i < fotos.length; i++) {
+      var d = document.createElement('div');
+      d.className = 'mini';
+      d.style.backgroundImage = 'url(' + fotos[i] + ')';
+      var x = document.createElement('div');
+      x.className = 'quitar';
+      x.innerHTML = '✕';
+      x.indice = i;
+      x.onclick = function () { fotos.splice(this.indice, 1); guardarFotos(); pintarFotos(); };
+      d.appendChild(x);
+      cont.appendChild(d);
+    }
+    J.$('fotosTexto').innerHTML = fotos.length
+      ? 'Tienes ' + fotos.length + ' foto' + (fotos.length === 1 ? '' : 's') + '. Si faltan para el juego, se completan con dibujos.'
+      : 'Agrega fotos de la familia y aparecerán en las cartas. Mientras tanto se juega con dibujos.';
+    J.$('borrarTodas').style.display = fotos.length ? 'inline-block' : 'none';
+  }
+
+  function guardarFotos() {
+    try { localStorage.setItem(CLAVE_FOTOS, JSON.stringify(fotos)); return true; }
+    catch (e) { return false; }
+  }
+
+  // ¿El navegador gira solo las fotos según su EXIF? iOS 9 no lo hace; los navegadores nuevos sí.
+  // Prueba con una imagen de 2x1 marcada con orientación 6: si se ve de 1x2, ya la giró.
+  var giraSolo = false;
+  (function () {
+    var im = new Image();
+    im.onload = function () { giraSolo = im.width === 1; };
+    im.src = 'data:image/jpeg;base64,/9j/4QAiRXhpZgAATU0AKgAAAAgAAQESAAMAAAABAAYAAAAAAAD/7QA4UGhvdG9zaG9wIDMuMAA4QklNBAQAAAAAAAA4QklNBCUAAAAAABDUHYzZjwCyBOmACZjs+EJ+/8AAEQgAAQACAwEiAAIRAQMRAf/EAB8AAAEFAQEBAQEBAAAAAAAAAAABAgMEBQYHCAkKC//EALUQAAIBAwMCBAMFBQQEAAABfQECAwAEEQUSITFBBhNRYQcicRQygZGhCCNCscEVUtHwJDNicoIJChYXGBkaJSYnKCkqNDU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6g4SFhoeIiYqSk5SVlpeYmZqio6Slpqeoqaqys7S1tre4ubrCw8TFxsfIycrS09TV1tfY2drh4uPk5ebn6Onq8fLz9PX29/j5+v/EAB8BAAMBAQEBAQEBAQEAAAAAAAABAgMEBQYHCAkKC//EALURAAIBAgQEAwQHBQQEAAECdwABAgMRBAUhMQYSQVEHYXETIjKBCBRCkaGxwQkjM1LwFWJy0QoWJDThJfEXGBkaJicoKSo1Njc4OTpDREVGR0hJSlNUVVZXWFlaY2RlZmdoaWpzdHV2d3h5eoKDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uLj5OXm5+jp6vLz9PX29/j5+v/bAEMAGxsbGxsbLxsbL0IvLy9CWUJCQkJZcFlZWVlZcIhwcHBwcHCIiIiIiIiIiKOjo6Ojo76+vr6+1dXV1dXV1dXV1f/bAEMBISMjNjI2XTIyXd+XfJff39/f39/f39/f39/f39/f39/f39/f39/f39/f39/f39/f39/f39/f39/f39/f39/f3//dAAQAAf/aAAwDAQACEQMRAD8AoUUUVynvn//Z';
+  })();
+
+  // lee la orientación EXIF (1 a 8) de los primeros bytes de un JPEG
+  function orientacionExif(buf) {
+    var v = new DataView(buf);
+    if (v.byteLength < 4 || v.getUint16(0) !== 0xFFD8) return 1;
+    var i = 2;
+    while (i + 4 < v.byteLength) {
+      var marca = v.getUint16(i);
+      var largo = v.getUint16(i + 2);
+      if (marca === 0xFFE1 && i + 10 < v.byteLength && v.getUint32(i + 4) === 0x45786966) {
+        var t = i + 10;
+        var le = v.getUint16(t) === 0x4949;
+        var ifd = t + v.getUint32(t + 4, le);
+        if (ifd + 2 > v.byteLength) return 1;
+        var n = v.getUint16(ifd, le);
+        for (var k = 0; k < n; k++) {
+          var e = ifd + 2 + k * 12;
+          if (e + 12 > v.byteLength) break;
+          if (v.getUint16(e, le) === 0x0112) return v.getUint16(e + 8, le);
+        }
+        return 1;
+      }
+      if ((marca & 0xFF00) !== 0xFF00 || marca === 0xFFDA) break;
+      i += 2 + largo;
+    }
+    return 1;
+  }
+
+  // recorta la foto en cuadrado, la achica y la regresa como JPEG en texto
+  function reducir(img, orient) {
+    var w = img.width, h = img.height;
+    var lado = Math.min(w, h);
+    var sx = (w - lado) / 2, sy = (h - lado) / 2;
+    var L = LADO_FOTO;
+    var cv = document.createElement('canvas');
+    cv.width = L; cv.height = L;
+    var c = cv.getContext('2d');
+    if (!giraSolo) {
+      switch (orient) {
+        case 2: c.transform(-1, 0, 0, 1, L, 0); break;
+        case 3: c.transform(-1, 0, 0, -1, L, L); break;
+        case 4: c.transform(1, 0, 0, -1, 0, L); break;
+        case 5: c.transform(0, 1, 1, 0, 0, 0); break;
+        case 6: c.transform(0, 1, -1, 0, L, 0); break;
+        case 7: c.transform(0, -1, -1, 0, L, L); break;
+        case 8: c.transform(0, -1, 1, 0, 0, L); break;
+      }
+    }
+    c.drawImage(img, sx, sy, lado, lado, 0, 0, L, L);
+    return cv.toDataURL('image/jpeg', 0.72);
+  }
+
+  // procesa las fotos de una en una (el iPad tiene poca memoria)
+  function procesar(lista, i, agregadas) {
+    if (i >= lista.length || fotos.length >= MAX_FOTOS) {
+      pintarFotos();
+      if (fotos.length >= MAX_FOTOS) J.aviso('Máximo ' + MAX_FOTOS + ' fotos');
+      else if (agregadas) J.aviso('¡Listo! +' + agregadas);
+      return;
+    }
+    var archivo = lista[i];
+    J.$('fotosTexto').innerHTML = 'Preparando foto ' + (i + 1) + ' de ' + lista.length + '&hellip;';
+    var URLx = window.URL || window.webkitURL;
+    var lector = new FileReader();
+    lector.onload = function () {
+      var orient = 1;
+      try { orient = orientacionExif(lector.result); } catch (e) {}
+      var url = URLx.createObjectURL(archivo);
+      var img = new Image();
+      img.onload = function () {
+        var ok = true;
+        try {
+          fotos.push(reducir(img, orient));
+          if (!guardarFotos()) { fotos.pop(); ok = false; }
+        } catch (e) { ok = false; }
+        URLx.revokeObjectURL(url);
+        img = null;
+        if (!ok) {
+          pintarFotos();
+          J.dialogo('Ya no caben más fotos', 'El iPad ya no tiene espacio para guardar más. Quita algunas para agregar otras.', [{ texto: 'Entendido' }]);
+          return;
+        }
+        setTimeout(function () { procesar(lista, i + 1, agregadas + 1); }, 30);
+      };
+      img.onerror = function () { URLx.revokeObjectURL(url); procesar(lista, i + 1, agregadas); };
+      img.src = url;
+    };
+    lector.onerror = function () { procesar(lista, i + 1, agregadas); };
+    lector.readAsArrayBuffer(archivo.slice ? archivo.slice(0, 131072) : archivo);
+  }
+
+  J.$('archivo').onchange = function () {
+    var lista = [];
+    for (var i = 0; i < this.files.length; i++) lista.push(this.files[i]);
+    this.value = '';
+    if (lista.length) procesar(lista, 0, 0);
+  };
+  J.$('borrarTodas').onclick = function () {
+    J.dialogo('¿Quitar todas las fotos?', 'Solo se quitan del juego. Las fotos del iPad no se tocan.', [
+      { texto: 'Sí, quitar', accion: function () { fotos = []; guardarFotos(); pintarFotos(); } },
+      { texto: 'No', claro: true }]);
+  };
+
+  var botones = menu.querySelectorAll('.niveles button');
+  for (var k = 0; k < botones.length; k++) {
+    botones[k].onclick = function () { empezar(parseInt(this.getAttribute('data-n'), 10)); };
+  }
+
+  function cartaDe(t) { while (t && t !== mesa && t.indice === undefined) t = t.parentNode; return t && t.indice; }
+  mesa.addEventListener('touchstart', function (e) { e.preventDefault(); tocar(cartaDe(e.target)); }, false);
+  mesa.addEventListener('mousedown', function (e) { tocar(cartaDe(e.target)); }, false);
+
+  J.iniciarBarra(guardar);
+  // el menú sí se puede desplazar con el dedo (la barra común bloquea el desplazamiento)
+  menu.addEventListener('touchmove', function (e) { e.stopPropagation(); }, false);
+  J.alRedimensionar(maquetar);
+
+  var g = J.cargar(CLAVE);
+  if (g && g.cartas && g.cartas.length) {
+    cartas = g.cartas; pares = g.pares; intentos = g.intentos; encontradas = g.encontradas;
+    dibujar();
+  } else {
+    mostrarMenu();
+  }
+})();
+</script>
+</body>
+</html>
